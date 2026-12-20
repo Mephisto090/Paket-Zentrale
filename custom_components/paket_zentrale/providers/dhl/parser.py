@@ -31,24 +31,38 @@ def _value(data: dict[str, Any], *paths: tuple[str, ...]) -> Any:
 
 
 def _shipment_entries(payload: Any) -> list[dict[str, Any]]:
-    """Find DHL shipment lists even when the response is wrapped in data/results."""
-    if isinstance(payload, list):
-        return [item for item in payload if isinstance(item, dict)]
-    if not isinstance(payload, dict):
+    """Find DHL shipment objects in all known response wrappers."""
+    if not isinstance(payload, (dict, list)):
         return []
-    preferred = ("sendungen", "shipments", "parcels")
     found: list[dict[str, Any]] = []
+    seen: set[int] = set()
 
     def walk(node: Any, depth: int = 0) -> None:
-        if depth > 4 or found:
+        if depth > 6:
             return
         if isinstance(node, dict):
+            marker = id(node)
+            if marker in seen:
+                return
+            seen.add(marker)
+            if (
+                isinstance(node.get("sendungsinfo"), dict)
+                or isinstance(node.get("sendungsdetails"), dict)
+            ) and any(
+                node.get(key) not in (None, "")
+                for key in ("id", "shipmentId", "trackingNumber", "sendungsnummer", "piececode")
+            ):
+                found.append(node)
+                return
             for key, value in node.items():
-                if str(key).casefold() in preferred and isinstance(value, list):
-                    entries = [item for item in value if isinstance(item, dict)]
-                    if entries:
-                        found.extend(entries)
-                        return
+                if str(key).casefold() in {"sendungen", "shipments", "parcels"}:
+                    if isinstance(value, list):
+                        for item in value:
+                            walk(item, depth + 1)
+                        continue
+                    if isinstance(value, dict):
+                        walk(value, depth + 1)
+                        continue
                 if isinstance(value, (dict, list)):
                     walk(value, depth + 1)
         elif isinstance(node, list):
@@ -56,9 +70,11 @@ def _shipment_entries(payload: Any) -> list[dict[str, Any]]:
                 walk(value, depth + 1)
 
     walk(payload)
-    return found
-
-
+    if found:
+        return found
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
 def _date(value: Any) -> datetime | None:
     if not value:
         return None
