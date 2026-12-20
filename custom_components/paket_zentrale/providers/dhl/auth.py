@@ -150,13 +150,13 @@ class DHLAuth:
         data = {
             "redirect_uri": REDIRECT_URI,
             "grant_type": "authorization_code",
-            "client_id": client_id,
             "code_verifier": verifier,
             "code": code,
         }
         headers = {
-            "Accept": "application/json",
+            "Accept": "application/json, text/plain, */*",
             "Content-Type": "application/x-www-form-urlencoded",
+            "Origin": "https://login.dhl.de",
         }
         secret = self.config.get("dhl_client_secret") or ""
         headers["Authorization"] = "Basic " + base64.b64encode(
