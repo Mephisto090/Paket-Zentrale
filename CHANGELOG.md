@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.20] - 2026-12-21
+
+### Fixed
+- Fall back to the DHL discovery response when the detail request is empty or reduced.
+
+
 ## [0.1.19] - 2026-12-21
 
 ### Fixed
