@@ -18,7 +18,11 @@ from ...const import (
 )
 from ...models import Parcel
 
-_ORDER_ID = re.compile(r'(?:orderID|orderId|order-id)[=\": ]+([0-9-]{8,})', re.I)
+_ORDER_ID = re.compile(
+    r'(?:orderID|orderId|order-id|order_id|Bestellnummer)[=\\\": ]*([0-9]{3}-[0-9]{7}-[0-9]{7}|[0-9-]{8,})'
+    r'|\\b([0-9]{3}-[0-9]{7}-[0-9]{7})\\b',
+    re.I,
+)
 _TRACKING = re.compile(r"\b(?:TBA[0-9A-Z]{8,}|[0-9]{10,30})\b", re.I)
 _TAG_TEXT = re.compile(r'<(?:span|div|a|p)[^>]*(?:data-status|data-tracking-number|data-item-title|data-title)=[\"\']([^\"\']+)[\"\'][^>]*>(.*?)</', re.I | re.S)
 _HTML = re.compile(r"<[^>]+>")
@@ -49,9 +53,19 @@ def normalize_status(text: str | None) -> tuple[str, str]:
 
 def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
     """Parse only order/shipment metadata; never retain raw HTML."""
-    order_ids = list(dict.fromkeys(_ORDER_ID.findall(html)))
+    order_ids = []
+    for match in _ORDER_ID.finditer(html):
+        value = next((group for group in match.groups() if group), None)
+        if value:
+            order_ids.append(value)
+    order_ids = list(dict.fromkeys(order_ids))
     if not order_ids:
-        order_ids = [f"html-{index}" for index, _ in enumerate(re.finditer(r"order", html, re.I), 1)]
+        order_ids = [
+            f"html-{index}"
+            for index, _ in enumerate(
+                re.finditer(r"(?:order-card|order-card-container|bestellung)", html, re.I), 1
+            )
+        ]
     tags = [_clean(match.group(1)) or _clean(match.group(2)) for match in _TAG_TEXT.finditer(html)]
     tracking_numbers = list(dict.fromkeys(_TRACKING.findall(html)))
     status_text = _clean(html)
