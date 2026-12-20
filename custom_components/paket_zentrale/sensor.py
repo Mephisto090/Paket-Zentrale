@@ -70,7 +70,7 @@ class _Base(CoordinatorEntity[PaketZentraleCoordinator], SensorEntity):
 
 
 class _SummarySensor(_Base):
-    _attr_name = "Sendungen aktiv"
+    _attr_name = "Active shipments"
     _attr_icon = "mdi:package-variant-closed"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -113,7 +113,7 @@ class _ParcelSensor(_Base):
 
     @property
     def native_value(self) -> str:
-        return self._parcel.get("status_text", "Unbekannt")
+        return self._parcel.get("status_text", "Unknown")
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
