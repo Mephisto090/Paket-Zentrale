@@ -46,18 +46,18 @@ def _date(value: Any) -> datetime | None:
 def normalize_status(text: str | None) -> tuple[str, str]:
     normalized = (text or "").casefold()
     if any(word in normalized for word in ("zugestellt", "delivered")):
-        return STATUS_DELIVERED, "Zugestellt"
+        return STATUS_DELIVERED, "Delivered"
     if any(word in normalized for word in ("zustellung", "out for delivery", "wird heute zugestellt")):
-        return STATUS_OUT_FOR_DELIVERY, "In Zustellung"
+        return STATUS_OUT_FOR_DELIVERY, "Out for delivery"
     if any(word in normalized for word in ("retoure", "rücksend", "return")):
-        return STATUS_RETURNING, "Retoure"
+        return STATUS_RETURNING, "Returning"
     if any(word in normalized for word in ("problem", "fehlgeleitet", "nicht zugestellt", "verzögert")):
         return STATUS_PROBLEM, "Problem"
     if any(word in normalized for word in ("unterwegs", "transport", "transit", "bearbeitung")):
-        return STATUS_IN_TRANSIT, "Unterwegs"
+        return STATUS_IN_TRANSIT, "In transit"
     if any(word in normalized for word in ("angekündigt", "vorbereitet", "elektronisch")):
-        return STATUS_PREPARING, "Vorbereitet"
-    return STATUS_UNKNOWN, text or "Unbekannt"
+        return STATUS_PREPARING, "Preparing"
+    return STATUS_UNKNOWN, text or "Unknown"
 
 
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
@@ -81,7 +81,7 @@ def _events(data: dict[str, Any]) -> list[ParcelEvent]:
                 ("text",),
                 ("statusText",),
             )
-            or "Unbekannt"
+            or "Unknown"
         )
         status, _ = normalize_status(text)
         result.append(
@@ -128,7 +128,7 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                 ("statusText",),
                 ("statusbeschreibung",),
             )
-            or "Unbekannt"
+            or "Unknown"
         )
         status, status_text = normalize_status(text)
         history = _events(item)
@@ -199,7 +199,7 @@ def parse_letters(payload: Any, account: str | None = None) -> list[Parcel]:
             continue
         text = str(
             _value(item, ("status",), ("statusText",), ("description",))
-            or "Brief angekündigt"
+            or "Letter announced"
         )
         status, status_text = normalize_status(text)
         result.append(
