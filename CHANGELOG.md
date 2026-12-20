@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.22] - 2026-12-21
+
+### Fixed
+- Parse German Amazon order numbers such as `304-1234567-1234567`.
+- Detect modern Amazon order-card markup when explicit order IDs are not present.
+
+
 ## [0.1.21] - 2026-12-21
 
 ### Added
