@@ -39,14 +39,14 @@ class AmazonSession:
             try:
                 value = json.loads(value)
             except json.JSONDecodeError as err:
-                raise ProviderAuthError("Amazon-Sitzung ist kein gültiges JSON") from err
+                raise ProviderAuthError("Amazon session is not valid JSON") from err
         if not isinstance(value, dict):
-            raise ProviderAuthError("Amazon-Sitzung hat ein ungültiges Format")
+            raise ProviderAuthError("Amazon session has an invalid format")
         cookies = value.get("cookies", value)
         if isinstance(cookies, list):
             cookies = {item.get("name"): item.get("value") for item in cookies if isinstance(item, dict)}
         if not isinstance(cookies, dict):
-            raise ProviderAuthError("Amazon-Cookies haben ein ungültiges Format")
+            raise ProviderAuthError("Amazon cookies have an invalid format")
         return cls({str(k): str(v) for k, v in cookies.items() if k and v is not None})
 
     def header(self) -> str:
@@ -66,7 +66,7 @@ class AmazonAuth:
         if self.session.cookies:
             return self.session
         if not self.username or not self.password:
-            raise ProviderAuthError("Amazon-Anmeldung erforderlich")
+            raise ProviderAuthError("Amazon authentication required")
         base = f"https://{store}"
         sign_in = f"{base}/ap/signin"
         headers = {"Accept": "text/html", "Accept-Language": "de-DE,de;q=0.9"}
@@ -92,10 +92,10 @@ class AmazonAuth:
                 html = await response.text()
                 state = detect_auth_state(html)
                 if state == "captcha":
-                    raise ProviderUnavailable("Amazon-Captcha erkannt; manuelle Anmeldung erforderlich")
+                    raise ProviderUnavailable("Amazon CAPTCHA detected; manual sign-in required")
                 if state == "otp_required":
                     if not otp:
-                        raise ProviderAuthError("Amazon-OTP oder 2SV-Code erforderlich")
+                        raise ProviderAuthError("Amazon OTP or 2SV code required")
                     parser = _FormParser()
                     parser.feed(html)
                     verify_url = urljoin(sign_in, parser.action or "/ap/cvf/verify")
@@ -105,17 +105,17 @@ class AmazonAuth:
                         verification.raise_for_status()
                         html = await verification.text()
                         if detect_auth_state(html) in {"captcha", "otp_required", "login_required"}:
-                            raise ProviderAuthError("Amazon-OTP wurde nicht akzeptiert")
+                            raise ProviderAuthError("Amazon OTP was not accepted")
                 if detect_auth_state(html) == "login_required":
-                    raise ProviderAuthError("Amazon-Anmeldung wurde nicht akzeptiert")
+                    raise ProviderAuthError("Amazon sign-in was not accepted")
             cookies = {}
             for cookie in http.cookie_jar.filter_cookies(base):
                 cookies[cookie] = http.cookie_jar.filter_cookies(base)[cookie].value
             if not cookies:
-                raise ProviderAuthError("Amazon-Anmeldung lieferte keine Sitzung")
+                raise ProviderAuthError("Amazon sign-in returned no session")
             self.session = AmazonSession(cookies)
             return self.session
         except (ProviderAuthError, ProviderUnavailable):
             raise
         except ClientResponseError as err:
-            raise ProviderUnavailable("Amazon-Anmeldung momentan nicht erreichbar") from err
+            raise ProviderUnavailable("Amazon sign-in is currently unavailable") from err
