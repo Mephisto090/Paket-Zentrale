@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.19] - 2026-12-21
+
+### Fixed
+- Detect DHL shipment objects even when the response is wrapped in `data`, `results`, or another nested container.
+- Avoid requiring a specific top-level list name when DHL returns shipment objects with `sendungsinfo` or `sendungsdetails`.
+
+
 ## [0.1.18] - 2026-12-21
 
 ### Fixed
