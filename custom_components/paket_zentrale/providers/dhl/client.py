@@ -15,6 +15,23 @@ SHIPMENTS_URL = "https://www.dhl.de/int-verfolgen/data/search"
 LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
 
 
+def _payload_shape(payload: Any) -> dict[str, Any]:
+    """Return only safe structural information for diagnostics."""
+    if isinstance(payload, dict):
+        return {
+            "type": "object",
+            "keys": sorted(str(key) for key in payload)[:40],
+            "list_lengths": {
+                str(key): len(value)
+                for key, value in payload.items()
+                if isinstance(value, list)
+            },
+        }
+    if isinstance(payload, list):
+        return {"type": "array", "length": len(payload)}
+    return {"type": type(payload).__name__}
+
+
 class DHLClient:
     def __init__(
         self, auth: DHLAuth, account: str | None, include_letters: bool = True
@@ -22,6 +39,7 @@ class DHLClient:
         self.auth = auth
         self.account = account
         self.include_letters = include_letters
+        self.last_response_shape: dict[str, Any] = {}
 
     async def async_fetch(self, http: ClientSession) -> list[Parcel]:
         session = await self.auth.async_get_session(http)
@@ -47,6 +65,7 @@ class DHLClient:
                     )
                 response.raise_for_status()
                 discovery = await response.json(content_type=None)
+                self.last_response_shape = {"discovery": _payload_shape(discovery)}
                 shipment_ids = []
                 for shipment in _shipment_entries(discovery):
                         if not isinstance(shipment, dict):
@@ -80,7 +99,9 @@ class DHLClient:
                             raise ProviderAuthError("DHL session is no longer accepted")
                         detail_response.raise_for_status()
                         details = await detail_response.json(content_type=None)
+                        self.last_response_shape["details"] = _payload_shape(details)
                 result = parse_shipments(details, self.account)
+                self.last_response_shape["parsed_shipments"] = len(result)
                 if not result and details is not discovery:
                     # DHL can return an empty or reduced detail response even though
                     # the discovery response already contains valid shipment objects.
@@ -94,11 +115,9 @@ class DHLClient:
                             "DHL session for letter notifications is no longer accepted"
                         )
                     response.raise_for_status()
-                    result.extend(
-                        parse_letters(
-                            await response.json(content_type=None), self.account
-                        )
-                    )
+                    letters_payload = await response.json(content_type=None)
+                    self.last_response_shape["letters"] = _payload_shape(letters_payload)
+                    result.extend(parse_letters(letters_payload, self.account))
             return result
         except (ProviderAuthError, ClientResponseError):
             raise
