@@ -2,7 +2,10 @@
 
 Native Home-Assistant-Custom-Integration for account-based parcel discovery.
 
-## Current status
+## Entwicklungsstand
+
+**Dieses Projekt ist aktuell unfertig und nicht zur produktiven Nutzung geeignet.** Es befindet sich in aktiver Entwicklung. DHL und Amazon sind derzeit nur experimentell implementiert; ein vollständiger Live-Test mit echten Konten, eine stabile Anbieterabdeckung und eine belastbare Update-/Migrationsstrategie stehen noch aus. Bitte nicht in einer produktiven Home-Assistant-Umgebung einsetzen.
+
 
 Version `0.1.0` contains the secure Home Assistant foundation:
 
