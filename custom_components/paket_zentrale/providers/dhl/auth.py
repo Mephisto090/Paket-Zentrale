@@ -26,12 +26,27 @@ def create_pkce_pair() -> tuple[str, str]:
     return verifier, challenge
 
 
+def _build_dhl_app_state() -> str:
+    """Create DHL's expected app-login state with a per-attempt random value."""
+    state = {
+        "rs": True,
+        "rv": False,
+        "fid": "app-login-mehr-footer",
+        "hid": "app-login-mehr-header",
+        "rp": False,
+        "nonce": secrets.token_urlsafe(18),
+    }
+    return base64.urlsafe_b64encode(
+        json.dumps(state, separators=(",", ":")).encode()
+    ).rstrip(b"=").decode()
+
+
 def build_authorization_url(client_id: str, verifier: str) -> str:
     """Build the DHL browser-login URL without exposing the verifier."""
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     params = {
         "redirect_uri": REDIRECT_URI,
-        "state": secrets.token_urlsafe(24),
+        "state": _build_dhl_app_state(),
         "client_id": client_id,
         "response_type": "code",
         "scope": "openid offline_access",
