@@ -11,7 +11,7 @@
       },
       "dhl_type": {
         "title": "DHL-Kontotyp",
-        "description": "Privatkunde: DHL-Konto für private Bestellungen und Sendungen. Geschäftskunde: DHL-Geschäftszugang mit eigenen Portal- oder API-Zugangsdaten. Die Geschäftskunden-Anbindung ist derzeit vorbereitet, aber noch nicht produktionsreif.",
+        "description": "Privatkunde ist verfügbar und verbindet dein privates DHL-Konto. Geschäftskunde ist ausgegraut beziehungsweise derzeit nicht verfügbar, weil die Geschäftskunden-API noch nicht eingebaut ist.",
         "data": {
           "dhl_account_type": "Kontotyp"
         }

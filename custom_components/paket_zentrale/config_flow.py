@@ -72,8 +72,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     {
                         vol.Required(CONF_DHL_ACCOUNT_TYPE): vol.In(
                             {
-                                DHL_ACCOUNT_PRIVATE: "Privatkunde",
-                                DHL_ACCOUNT_BUSINESS: "Geschäftskunde",
+                                DHL_ACCOUNT_PRIVATE: "Privatkunde (verfügbar)",
                             }
                         )
                     }
