@@ -3,70 +3,70 @@
     "step": {
       "user": {
         "title": "Paket-Zentrale",
-        "description": "Lege ein Anbieter-Konto an. Die Anbindung erfolgt ausschließlich über dein eigenes Konto.",
+        "description": "Set up a provider account. Connections use only your own account.",
         "data": {
-          "account_name": "Konto- oder Personenname",
-          "provider": "Anbieter"
+          "account_name": "Account or person name",
+          "provider": "Provider"
         }
       },
       "dhl_type": {
-        "title": "DHL-Kontotyp",
-        "description": "Privatkunde ist verfügbar und verbindet dein privates DHL-Konto. Geschäftskunde ist ausgegraut beziehungsweise derzeit nicht verfügbar, weil die Geschäftskunden-API noch nicht eingebaut ist.",
+        "title": "DHL account type",
+        "description": "Private customer is available and connects your private DHL account. Business customer is currently unavailable because the business API has not been implemented.",
         "data": {
-          "dhl_account_type": "Kontotyp"
+          "dhl_account_type": "Account type"
         }
       },
       "credentials": {
-        "title": "{provider}-Konto",
-        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Die vorausgefüllte Client-ID und der PKCE-Verifier können unverändert übernommen werden. Lasse „Token oder Browser-Code“ zunächst leer und klicke auf „OK“. Öffne danach die angezeigte DHL-Anmelde-URL, melde dich an und bestätige SMS, E-Mail oder 2FA. Kopiere anschließend die komplette zurückgegebene dhllogin://-URL und füge sie im nächsten Schritt ein. Falls der Browser die URL nicht anzeigt, findest du sie in Chrome mit F12 im Tab „Console“.",
+        "title": "{provider} account",
+        "description": "Passwords, tokens, and OTPs are never logged. The prefilled client ID and PKCE verifier can be used unchanged. Leave “Token or browser code” empty and click “Submit”. Then open the displayed DHL login URL, sign in, and complete any SMS, e-mail, or 2FA check. Copy the complete returned dhllogin:// URL and paste it in the next step. If the browser does not show the URL, open Chrome Developer Tools with F12 and use the “Console” tab.",
         "data": {
-          "username": "Benutzername oder E-Mail",
-          "password": "Passwort",
-          "token": "Token oder Browser-Code",
-          "dhl_login_code": "DHL-Browsercode",
-          "dhl_client_id": "DHL-OAuth-Client-ID",
-          "dhl_client_secret": "DHL-OAuth-Client-Secret",
-          "dhl_code_verifier": "DHL-PKCE-Code-Verifier",
-          "dhl_letters": "Briefsendungen abrufen",
-          "amazon_stores": "Amazon-Shops (kommagetrennt)"
+          "username": "Username or e-mail",
+          "password": "Password",
+          "token": "Token or browser code",
+          "dhl_login_code": "DHL browser code",
+          "dhl_client_id": "DHL OAuth client ID",
+          "dhl_client_secret": "DHL OAuth client secret",
+          "dhl_code_verifier": "DHL PKCE code verifier",
+          "dhl_letters": "Fetch letter notifications",
+          "amazon_stores": "Amazon stores (comma-separated)"
         }
       },
       "reauth_confirm": {
-        "title": "{provider} erneut anmelden",
-        "description": "Die Sitzung ist abgelaufen. Öffne die angezeigte DHL-URL und füge danach die dhllogin://-URL ein.",
+        "title": "Re-authenticate {provider}",
+        "description": "The session has expired. Open the displayed DHL URL and then paste the returned dhllogin:// URL.",
         "data": {
-          "dhl_login_code": "Neuer DHL-Browsercode",
-          "username": "Benutzername oder E-Mail",
-          "password": "Passwort",
-          "amazon_stores": "Amazon-Shops (kommagetrennt)",
-          "token": "Neue Sitzung als JSON"
+          "dhl_login_code": "New DHL browser code",
+          "username": "Username or e-mail",
+          "password": "Password",
+          "amazon_stores": "Amazon stores (comma-separated)",
+          "token": "New session as JSON"
         }
       },
       "dhl_browser": {
-        "title": "DHL-Browseranmeldung",
-        "description": "Die Anmeldung kann nicht automatisch aus deinem Browser übernommen werden, weil Home Assistant im Docker-Container läuft. Öffne den Link in Chrome und melde dich bei DHL an. Wenn danach eine leere Seite erscheint, drücke F12 und öffne „Network“. Aktiviere „Preserve log“, wiederhole die Anmeldung und wähle den roten Eintrag „login?code=...“. Unter „Headers“ kopierst du den kompletten Wert bei „Location“. Er muss mit dhllogin:// beginnen. Füge diese komplette Location-URL hier ein und klicke OK.\n\nDHL-Anmelde-URL:\n{dhl_auth_url}",
+        "title": "DHL browser login",
+        "description": "The login cannot be transferred automatically from your browser because Home Assistant runs in a Docker container. Open the link in Chrome and sign in to DHL. If a blank page appears afterwards, press F12 and open “Network”. Enable “Preserve log”, repeat the login, and select the red “login?code=...” request. Under “Headers”, copy the complete value of “Location”. It must start with dhllogin://. Paste the complete Location URL here and click Submit.\\n\\nDHL login URL:\\n{dhl_auth_url}",
         "data": {
-          "dhl_login_code": "Zurückgegebene DHL-Browser-URL"
+          "dhl_login_code": "Returned DHL browser URL"
         }
       }
     },
     "abort": {
-      "already_configured": "Dieses Konto ist bereits eingerichtet.",
-      "reauth_failed": "Das Konto für die erneute Anmeldung wurde nicht gefunden.",
-      "reauth_successful": "Anmeldung aktualisiert."
+      "already_configured": "This account is already configured.",
+      "reauth_failed": "The account for re-authentication could not be found.",
+      "reauth_successful": "Authentication updated."
     },
     "error": {
-      "invalid_dhl_code": "Die URL muss mit dhllogin:// beginnen.",
-      "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt."
+      "invalid_dhl_code": "The URL must start with dhllogin://.",
+      "dhl_client_id_required": "A valid DHL OAuth client ID is required for the guided DHL login."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Paket-Zentrale Optionen",
+        "title": "Paket-Zentrale options",
         "data": {
-          "poll_interval": "Abrufintervall in Minuten",
-          "archive_days": "Archivierung nach Tagen"
+          "poll_interval": "Polling interval in minutes",
+          "archive_days": "Archive after days"
         }
       }
     }
