@@ -85,7 +85,7 @@ class _SummarySensor(_Base):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         counts = Counter(parcel.get("status", "unknown") for parcel in self.coordinator.data or [])
-        return {"status_anzahl": dict(counts), ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time, "providerfehler": self.coordinator.provider_error}
+        return {"status_counts": dict(counts), ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time, "provider_error": self.coordinator.provider_error}
 
 
 class _ParcelSensor(_Base):
