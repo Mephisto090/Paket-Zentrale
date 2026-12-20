@@ -33,7 +33,7 @@
       },
       "reauth_confirm": {
         "title": "{provider} erneut anmelden",
-        "description": "Die Sitzung ist abgelaufen. Öffne die angezeigte DHL-URL und füge danach die dhllogin://-URL ein.",
+        "description": "Die Sitzung ist abgelaufen. Öffne die DHL-Anmelde-URL unten in einem normalen Browser, melde dich an und füge danach die zurückgegebene dhllogin://-URL hier ein. Wenn eine leere Seite erscheint, öffne mit F12 die Entwicklerwerkzeuge, wähle „Network“, aktiviere „Preserve log“, wiederhole die Anmeldung und kopiere unter „Headers“ den Wert „Location“ aus dem roten login?code=...-Eintrag.\n\nDHL-Anmelde-URL:\n{dhl_auth_url}",
         "data": {
           "dhl_login_code": "Neuer DHL-Browsercode",
           "username": "Benutzername oder E-Mail",
