@@ -70,7 +70,7 @@ class _Base(CoordinatorEntity[PaketZentraleCoordinator], SensorEntity):
 
 
 class _SummarySensor(_Base):
-    _attr_name = "Active shipments"
+    _attr_translation_key = "active_shipments"
     _attr_icon = "mdi:package-variant-closed"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
