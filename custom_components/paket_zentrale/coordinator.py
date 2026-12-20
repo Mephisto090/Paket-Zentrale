@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ARCHIVE_DAYS,
@@ -45,6 +46,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         )
         provider_class = PROVIDER_CLASSES[self.provider_name]
         self.provider_error: str | None = None
+        self.last_update_success_time: str | None = None
         self.provider = provider_class(
             entry.data.get(CONF_USERNAME),
             entry.data.get(CONF_PASSWORD),
@@ -77,6 +79,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             raise UpdateFailed(str(err)) from err
 
         self.provider_error = None
+        self.last_update_success_time = dt_util.utcnow().isoformat()
         if hasattr(self.provider, "session_data"):
             data = dict(self.entry.data)
             data[CONF_TOKEN] = json.dumps(self.provider.session_data)
