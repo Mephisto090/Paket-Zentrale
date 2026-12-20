@@ -1,0 +1,84 @@
+"""Data coordinator for Paket-Zentrale."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+
+import aiohttp
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import (
+    CONF_ARCHIVE_DAYS,
+    CONF_PASSWORD,
+    CONF_POLL_INTERVAL,
+    CONF_PROVIDER,
+    CONF_TOKEN,
+    CONF_USERNAME,
+    DEFAULT_ARCHIVE_DAYS,
+    DEFAULT_POLL_INTERVAL,
+    DOMAIN,
+    PROVIDER_LABELS,
+)
+from .registry import ParcelRegistry
+from .providers import PROVIDER_CLASSES
+from .providers.base import ProviderAuthError, ProviderError, ProviderUnavailable
+
+LOGGER = logging.getLogger(__name__)
+
+
+class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
+    """Coordinate one provider account and its persistent register."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.entry = entry
+        self.provider_name = entry.data[CONF_PROVIDER]
+        self.registry = ParcelRegistry(
+            hass,
+            entry.entry_id,
+            int(entry.options.get(CONF_ARCHIVE_DAYS, DEFAULT_ARCHIVE_DAYS)),
+        )
+        provider_class = PROVIDER_CLASSES[self.provider_name]
+        self.provider_error: str | None = None
+        self.provider = provider_class(
+            entry.data.get(CONF_USERNAME),
+            entry.data.get(CONF_PASSWORD),
+            entry.data.get(CONF_TOKEN),
+        )
+        interval = int(entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
+        super().__init__(
+            hass,
+            LOGGER,
+            name=f"{DOMAIN}_{entry.entry_id}",
+            update_interval=timedelta(minutes=max(5, interval)),
+            config_entry=entry,
+        )
+
+    async def _async_update_data(self) -> list[dict]:
+        await self.registry.async_load()
+        try:
+            timeout = self.provider.timeout()
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
+                parcels = await self.provider.async_fetch(session)
+        except ProviderAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except ProviderUnavailable as err:
+            self.provider_error = str(err)
+            return self.registry.active()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise UpdateFailed("Anbieter momentan nicht erreichbar") from err
+        except ProviderError as err:
+            raise UpdateFailed(str(err)) from err
+
+        self.provider_error = None
+        self.registry.merge(parcels)
+        self.registry.archive_due()
+        await self.registry.async_save()
+        return self.registry.active()
+
+    @property
+    def provider_label(self) -> str:
+        return PROVIDER_LABELS.get(self.provider_name, self.provider_name)
