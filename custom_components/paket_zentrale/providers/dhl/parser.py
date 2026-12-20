@@ -61,10 +61,15 @@ def normalize_status(text: str | None) -> tuple[str, str]:
 
 
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
+    nested = data.get("sendungsinfo")
+    nested = nested if isinstance(nested, dict) else {}
     raw_events = (
         data.get("events")
         or data.get("sendungsverlauf")
         or data.get("statusHistory")
+        or nested.get("events")
+        or nested.get("sendungsverlauf")
+        or nested.get("statusHistory")
         or []
     )
     if not isinstance(raw_events, list):
@@ -118,6 +123,12 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
             ("sendungsnummer",),
             ("piececode",),
             ("id",),
+        ) or _value(
+            info,
+            ("trackingNumber",),
+            ("sendungsnummer",),
+            ("piececode",),
+            ("id",)
         )
         if not tracking:
             continue
@@ -137,7 +148,9 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
             Parcel(
                 provider="dhl",
                 provider_id=str(
-                    _value(item, ("id",), ("shipmentId",)) or tracking
+                    _value(item, ("id",), ("shipmentId",))
+                    or _value(info, ("id",), ("shipmentId",))
+                    or tracking
                 ),
                 tracking_number=str(tracking),
                 order_number=_value(
@@ -145,6 +158,8 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                 ),
                 description=_value(
                     item, ("description",), ("name",), ("bezeichnung",)
+                ) or _value(
+                    info, ("description",), ("name",), ("bezeichnung",)
                 ),
                 status=status,
                 status_text=status_text,
