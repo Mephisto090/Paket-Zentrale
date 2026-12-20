@@ -91,9 +91,9 @@ class DHLSession:
             try:
                 value = json.loads(value)
             except json.JSONDecodeError as err:
-                raise ProviderAuthError("DHL-Sitzung ist kein gültiges JSON") from err
+                raise ProviderAuthError("DHL session is not valid JSON") from err
         if not isinstance(value, dict):
-            raise ProviderAuthError("DHL-Sitzung hat ein ungültiges Format")
+            raise ProviderAuthError("DHL session has an invalid format")
         expires_at = value.get("expires_at")
         if expires_at is None and value.get("expires_in"):
             expires_at = time.time() + float(value["expires_in"])
@@ -129,8 +129,8 @@ class DHLAuth:
             self.session = await self.async_refresh(http)
             return self.session
         raise ProviderAuthError(
-            "DHL-Anmeldung erforderlich. Bitte einen dhllogin://-Browsercode "
-            "oder eine gültige Sitzung hinterlegen."
+            "DHL authentication required. Provide a dhllogin:// browser code "
+            "or a valid session."
         )
 
     async def async_exchange_login_code(
@@ -138,14 +138,14 @@ class DHLAuth:
     ) -> DHLSession:
         parsed = urlparse(login_code)
         if parsed.scheme != "dhllogin":
-            raise ProviderAuthError("DHL-Browsercode muss mit dhllogin:// beginnen")
+            raise ProviderAuthError("DHL browser code must start with dhllogin://")
         code = parse_qs(parsed.query).get("code", [None])[0]
         client_id = self.config.get("dhl_client_id")
         verifier = self.config.get("dhl_code_verifier")
         if not code or not client_id or not verifier:
             raise ProviderUnavailable(
-                "Für den DHL-Browsercode fehlen client_id oder code_verifier. "
-                "Diese Werte dürfen nicht in der Integration hartcodiert werden."
+                "The DHL browser code requires client_id and code_verifier. "
+                "These values must not be hardcoded in the integration."
             )
         data = {
             "redirect_uri": REDIRECT_URI,
@@ -166,24 +166,24 @@ class DHLAuth:
             async with http.post(TOKEN_URL, data=data, headers=headers) as response:
                 if response.status in (400, 401, 403):
                     raise ProviderAuthError(
-                        "DHL-Browsercode wurde abgelehnt oder ist abgelaufen"
+                        "DHL browser code was rejected or has expired"
                     )
                 response.raise_for_status()
                 payload = await response.json(content_type=None)
         except ClientResponseError as err:
             raise ProviderUnavailable(
-                "DHL-Anmeldung momentan nicht erreichbar"
+                "DHL authentication is currently unavailable"
             ) from err
         self.session = DHLSession.from_value(payload)
         if not self.session.access_token:
-            raise ProviderAuthError("DHL-Anmeldung lieferte kein Zugriffstoken")
+            raise ProviderAuthError("DHL authentication returned no access token")
         return self.session
 
     async def async_refresh(self, http: ClientSession) -> DHLSession:
         client_id = self.config.get("dhl_client_id")
         if not client_id:
             raise ProviderAuthError(
-                "DHL client_id fehlt für die Sitzungserneuerung"
+                "DHL client_id is required to refresh the session"
             )
         data = {
             "grant_type": "refresh_token",
@@ -202,13 +202,13 @@ class DHLAuth:
             async with http.post(TOKEN_URL, data=data, headers=headers) as response:
                 if response.status in (400, 401, 403):
                     raise ProviderAuthError(
-                        "DHL-Sitzung ist abgelaufen; erneute Anmeldung erforderlich"
+                        "DHL session expired; re-authentication required"
                     )
                 response.raise_for_status()
                 payload = await response.json(content_type=None)
         except ClientResponseError as err:
             raise ProviderUnavailable(
-                "DHL-Token-Erneuerung momentan nicht erreichbar"
+                "DHL token refresh is currently unavailable"
             ) from err
         renewed = DHLSession.from_value(payload)
         renewed.refresh_token = renewed.refresh_token or self.session.refresh_token
