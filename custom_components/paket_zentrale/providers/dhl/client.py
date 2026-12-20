@@ -27,7 +27,9 @@ class DHLClient:
         session = await self.auth.async_get_session(http)
         headers = {
             "Accept": "application/json",
+            "Content-Type": "application/json",
             "Accept-Language": "de-DE,de;q=0.9",
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
         }
         if session.access_token:
             headers["Authorization"] = f"Bearer {session.access_token}"
