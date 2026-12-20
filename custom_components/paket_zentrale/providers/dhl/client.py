@@ -81,6 +81,10 @@ class DHLClient:
                         detail_response.raise_for_status()
                         details = await detail_response.json(content_type=None)
                 result = parse_shipments(details, self.account)
+                if not result and details is not discovery:
+                    # DHL can return an empty or reduced detail response even though
+                    # the discovery response already contains valid shipment objects.
+                    result = parse_shipments(discovery, self.account)
             if self.include_letters:
                 async with http.get(
                     LETTERS_URL, params={"width": "414"}, headers=headers
