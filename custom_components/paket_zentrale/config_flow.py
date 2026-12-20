@@ -180,6 +180,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._dhl_data[CONF_DHL_CODE_VERIFIER] = self._dhl_code_verifier
         if hasattr(self, "_reauth_entry"):
             data = dict(self._reauth_entry.data)
+            data.pop(CONF_TOKEN, None)
+            data.pop(CONF_DHL_LOGIN_CODE, None)
             data.update(self._dhl_data)
             self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
             return self.async_abort(reason="reauth_successful")
@@ -203,11 +205,12 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reauth(self, user_input=None):
-        entry_id = self.context.get("entry_id")
-        self._reauth_entry = self.hass.config_entries.async_get_entry(entry_id)
+        entry_id = self.context.get("entry_id") or self.context.get("source_entry_id")
+        self._reauth_entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
         if self._reauth_entry is None:
             return self.async_abort(reason="reauth_failed")
         self._provider = self._reauth_entry.data.get(CONF_PROVIDER)
+        self._account_name = self._reauth_entry.data.get(CONF_ACCOUNT_NAME, "")
         self._dhl_account_type = self._reauth_entry.data.get(
             CONF_DHL_ACCOUNT_TYPE, DHL_ACCOUNT_PRIVATE
         )
@@ -224,8 +227,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             self._dhl_code_verifier = verifier
             self._dhl_auth_url = build_authorization_url(client_id, verifier)
-            return await self.async_step_reauth_confirm(user_input)
-        return await self.async_step_reauth_confirm(user_input)
+            return await self.async_step_reauth_confirm()
+        return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input=None):
         if user_input is None:
