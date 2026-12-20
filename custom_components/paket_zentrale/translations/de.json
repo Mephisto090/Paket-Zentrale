@@ -44,7 +44,7 @@
       },
       "dhl_browser": {
         "title": "DHL-Browseranmeldung",
-        "description": "Öffne diese DHL-Anmelde-URL in einem normalen Browser, melde dich an und kopiere anschließend die zurückgegebene dhllogin://-URL hier hinein. Die URL kann nach der Anmeldung zunächst wie ein fehlgeschlagener Link aussehen.\n\n{dhl_auth_url}",
+        "description": "Die Anmeldung kann nicht automatisch aus deinem Browser übernommen werden, weil Home Assistant im Docker-Container läuft. Öffne den Link in Chrome und melde dich bei DHL an. Wenn danach eine leere Seite erscheint, drücke F12 und öffne „Network“. Aktiviere „Preserve log“, wiederhole die Anmeldung und wähle den roten Eintrag „login?code=...“. Unter „Headers“ kopierst du den kompletten Wert bei „Location“. Er muss mit dhllogin:// beginnen. Füge diese komplette Location-URL hier ein und klicke OK.\n\nDHL-Anmelde-URL:\n{dhl_auth_url}",
         "data": {
           "dhl_login_code": "Zurückgegebene DHL-Browser-URL"
         }
