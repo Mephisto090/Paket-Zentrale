@@ -55,7 +55,14 @@ class DHLClient:
                         info = shipment.get("sendungsinfo")
                         if isinstance(info, dict) and info.get("sendungsliste") == "ARCHIVIERT":
                             continue
-                        shipment_id = shipment.get("id") or shipment.get("shipmentId")
+                        shipment_id = (
+                            shipment.get("id")
+                            or shipment.get("shipmentId")
+                            or info.get("id")
+                            or info.get("shipmentId")
+                            or info.get("piececode")
+                            or info.get("sendungsnummer")
+                        )
                         if shipment_id:
                             shipment_ids.append(str(shipment_id))
                 details = discovery
