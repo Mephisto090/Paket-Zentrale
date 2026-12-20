@@ -31,5 +31,8 @@ async def async_get_config_entry_diagnostics(
             if coordinator and coordinator.last_exception
             else None,
             "parcel_count": len(coordinator.data or []) if coordinator else 0,
+            "provider_response_shape": getattr(
+                getattr(coordinator, "provider", None), "last_response_shape", {}
+            ) if coordinator else {},
         },
     }
