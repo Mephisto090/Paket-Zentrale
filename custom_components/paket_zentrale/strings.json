@@ -18,7 +18,7 @@
       },
       "credentials": {
         "title": "{provider} account",
-        "description": "Passwords, tokens, and OTPs are never logged. The prefilled client ID and PKCE verifier can be used unchanged. Leave “Token or browser code” empty and click “Submit”. Then open the displayed DHL login URL, sign in, and complete any SMS, e-mail, or 2FA check. Copy the complete returned dhllogin:// URL and paste it in the next step. If the browser does not show the URL, open Chrome Developer Tools with F12 and use the “Console” tab.",
+        "description": "Passwords, tokens, and OTPs are never logged. For Amazon, enter your Amazon e-mail address and password, leave “Token or browser code” empty initially, and click “Submit”. Amazon may require a separate SMS, e-mail, 2FA, or CAPTCHA confirmation. For DHL, follow the browser-login instructions shown in the next step.",
         "data": {
           "username": "Username or e-mail",
           "password": "Password",
