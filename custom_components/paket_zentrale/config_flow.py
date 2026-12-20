@@ -8,6 +8,11 @@ from homeassistant.core import callback
 
 from .const import (
     CONF_ACCOUNT_NAME,
+    CONF_DHL_CLIENT_ID,
+    CONF_DHL_CLIENT_SECRET,
+    CONF_DHL_CODE_VERIFIER,
+    CONF_DHL_LETTERS,
+    CONF_DHL_LOGIN_CODE,
     CONF_PASSWORD,
     CONF_PROVIDER,
     CONF_TOKEN,
@@ -47,15 +52,30 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_credentials(self, user_input=None):
         if user_input is None:
-            return self.async_show_form(
-                step_id="credentials",
-                data_schema=vol.Schema(
+            if self._provider == "dhl":
+                schema = vol.Schema(
+                    {
+                        vol.Optional(CONF_DHL_LOGIN_CODE, default=""): vol.All(str, vol.Length(max=4096)),
+                        vol.Optional(CONF_DHL_CLIENT_ID, default=""): vol.All(str, vol.Length(max=256)),
+                        vol.Optional(CONF_DHL_CLIENT_SECRET, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_DHL_CODE_VERIFIER, default=""): vol.All(str, vol.Length(max=256)),
+                        vol.Optional(CONF_USERNAME, default=""): str,
+                        vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
+                        vol.Required(CONF_DHL_LETTERS, default=True): bool,
+                    }
+                )
+            else:
+                schema = vol.Schema(
                     {
                         vol.Optional(CONF_USERNAME, default=""): str,
                         vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=2048)),
                     }
-                ),
+                )
+            return self.async_show_form(
+                step_id="credentials",
+                data_schema=schema,
                 description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
             )
         unique_id = f"{self._provider}:{self._account_name.strip().casefold()}"
@@ -66,15 +86,40 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data={
                 CONF_ACCOUNT_NAME: self._account_name,
                 CONF_PROVIDER: self._provider,
-                CONF_USERNAME: user_input.get(CONF_USERNAME),
-                CONF_PASSWORD: user_input.get(CONF_PASSWORD),
-                CONF_TOKEN: user_input.get(CONF_TOKEN),
+                **user_input,
             },
             options={
                 "poll_interval": DEFAULT_POLL_INTERVAL,
                 "archive_days": DEFAULT_ARCHIVE_DAYS,
             },
         )
+
+    async def async_step_reauth(self, user_input=None):
+        entry_id = self.context.get("entry_id")
+        self._reauth_entry = self.hass.config_entries.async_get_entry(entry_id)
+        if self._reauth_entry is None:
+            return self.async_abort(reason="reauth_failed")
+        self._provider = self._reauth_entry.data.get(CONF_PROVIDER)
+        return await self.async_step_reauth_confirm(user_input)
+
+    async def async_step_reauth_confirm(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="reauth_confirm",
+                data_schema=vol.Schema(
+                    {
+                        vol.Optional(CONF_DHL_LOGIN_CODE, default=""): vol.All(str, vol.Length(max=4096)),
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
+                    }
+                ),
+                description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+            )
+        data = dict(self._reauth_entry.data)
+        for key in (CONF_DHL_LOGIN_CODE, CONF_TOKEN):
+            if user_input.get(key):
+                data[key] = user_input[key]
+        self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
+        return self.async_abort(reason="reauth_successful")
 
     @staticmethod
     @callback

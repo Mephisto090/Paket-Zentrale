@@ -1,0 +1,96 @@
+"""HTTP client for the private Post & DHL account views."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from aiohttp import ClientResponseError, ClientSession
+
+from .auth import DHLAuth
+from .parser import parse_letters, parse_shipments
+from ...models import Parcel
+from ..base import ProviderAuthError, ProviderUnavailable
+
+SHIPMENTS_URL = "https://www.dhl.de/int-verfolgen/data/search"
+LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
+
+
+class DHLClient:
+    def __init__(
+        self, auth: DHLAuth, account: str | None, include_letters: bool = True
+    ) -> None:
+        self.auth = auth
+        self.account = account
+        self.include_letters = include_letters
+
+    async def async_fetch(self, http: ClientSession) -> list[Parcel]:
+        session = await self.auth.async_get_session(http)
+        headers = {
+            "Accept": "application/json",
+            "Accept-Language": "de-DE,de;q=0.9",
+        }
+        if session.access_token:
+            headers["Authorization"] = f"Bearer {session.access_token}"
+        if session.id_token:
+            headers["Cookie"] = f"dhli={session.id_token}"
+        try:
+            async with http.get(
+                SHIPMENTS_URL,
+                params={"noRedirect": "true", "language": "de", "cid": "app"},
+                headers=headers,
+            ) as response:
+                if response.status in (401, 403):
+                    raise ProviderAuthError(
+                        "DHL-Sitzung wird nicht mehr akzeptiert"
+                    )
+                response.raise_for_status()
+                discovery = await response.json(content_type=None)
+                shipment_ids = []
+                if isinstance(discovery, dict) and isinstance(discovery.get("sendungen"), list):
+                    for shipment in discovery["sendungen"]:
+                        if not isinstance(shipment, dict):
+                            continue
+                        info = shipment.get("sendungsinfo")
+                        if isinstance(info, dict) and info.get("sendungsliste") == "ARCHIVIERT":
+                            continue
+                        shipment_id = shipment.get("id") or shipment.get("shipmentId")
+                        if shipment_id:
+                            shipment_ids.append(str(shipment_id))
+                details = discovery
+                if shipment_ids:
+                    async with http.get(
+                        SHIPMENTS_URL,
+                        params={
+                            "piececode": ",".join(shipment_ids),
+                            "noRedirect": "true",
+                            "language": "de",
+                            "cid": "app",
+                        },
+                        headers=headers,
+                    ) as detail_response:
+                        if detail_response.status in (401, 403):
+                            raise ProviderAuthError("DHL-Sitzung wird nicht mehr akzeptiert")
+                        detail_response.raise_for_status()
+                        details = await detail_response.json(content_type=None)
+                result = parse_shipments(details, self.account)
+            if self.include_letters:
+                async with http.get(
+                    LETTERS_URL, params={"width": "414"}, headers=headers
+                ) as response:
+                    if response.status in (401, 403):
+                        raise ProviderAuthError(
+                            "DHL-Sitzung für Briefe wird nicht mehr akzeptiert"
+                        )
+                    response.raise_for_status()
+                    result.extend(
+                        parse_letters(
+                            await response.json(content_type=None), self.account
+                        )
+                    )
+            return result
+        except (ProviderAuthError, ClientResponseError):
+            raise
+        except Exception as err:
+            raise ProviderUnavailable(
+                "DHL-Antwort konnte nicht verarbeitet werden"
+            ) from err

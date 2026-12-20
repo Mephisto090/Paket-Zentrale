@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 import logging
 
 import aiohttp
@@ -13,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     CONF_ARCHIVE_DAYS,
+    CONF_DHL_LOGIN_CODE,
     CONF_PASSWORD,
     CONF_POLL_INTERVAL,
     CONF_PROVIDER,
@@ -47,6 +49,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             entry.data.get(CONF_USERNAME),
             entry.data.get(CONF_PASSWORD),
             entry.data.get(CONF_TOKEN),
+            dict(entry.data),
         )
         interval = int(entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
         super().__init__(
@@ -74,6 +77,11 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             raise UpdateFailed(str(err)) from err
 
         self.provider_error = None
+        if self.provider_name == "dhl" and hasattr(self.provider, "session_data"):
+            data = dict(self.entry.data)
+            data[CONF_TOKEN] = json.dumps(self.provider.session_data)
+            data.pop(CONF_DHL_LOGIN_CODE, None)
+            self.hass.config_entries.async_update_entry(self.entry, data=data)
         self.registry.merge(parcels)
         self.registry.archive_due()
         await self.registry.async_save()

@@ -1,10 +1,4 @@
-"""Provider implementations.
-
-The provider protocols are deliberately isolated. The account-discovery endpoints
-used by the mobile apps are not stable public APIs. Until an endpoint is verified
-for a release, a provider reports a clear unsupported state instead of guessing,
-logging credentials, or bypassing bot protection.
-"""
+"""Provider implementations."""
 
 from __future__ import annotations
 
@@ -13,6 +7,7 @@ from aiohttp import ClientSession
 from ..const import PROVIDER_LABELS
 from ..models import Parcel
 from .base import ProviderClient, ProviderUnavailable
+from .dhl import DHLProvider
 
 
 class AccountProvider(ProviderClient):
@@ -25,10 +20,6 @@ class AccountProvider(ProviderClient):
             f"{PROVIDER_LABELS.get(self.provider, self.provider)}: "
             "Der Kontozugriff ist in dieser Version noch nicht freigegeben."
         )
-
-
-class DHLProvider(AccountProvider):
-    provider = "dhl"
 
 
 class AmazonProvider(AccountProvider):

@@ -25,10 +25,17 @@ class ProviderUnavailable(ProviderError):
 class ProviderClient(ABC):
     """Common provider contract."""
 
-    def __init__(self, username: str | None, password: str | None, token: str | None) -> None:
+    def __init__(
+        self,
+        username: str | None,
+        password: str | None,
+        token: str | None,
+        config: dict[str, Any] | None = None,
+    ) -> None:
         self.username = username
         self.password = password
         self.token = token
+        self.config = config or {}
 
     @abstractmethod
     async def async_fetch(self, session: ClientSession) -> list[Parcel]:
