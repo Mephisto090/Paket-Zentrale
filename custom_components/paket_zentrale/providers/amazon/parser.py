@@ -31,20 +31,20 @@ def _clean(value: str) -> str:
 def normalize_status(text: str | None) -> tuple[str, str]:
     value = (text or "").casefold()
     if any(x in value for x in ("delivered", "zugestellt")):
-        return STATUS_DELIVERED, "Zugestellt"
+        return STATUS_DELIVERED, "Delivered"
     if any(x in value for x in ("out for delivery", "in zustellung", "wird heute")):
-        return STATUS_OUT_FOR_DELIVERY, "In Zustellung"
+        return STATUS_OUT_FOR_DELIVERY, "Out for delivery"
     if any(x in value for x in ("return", "retoure", "rücksend")):
-        return STATUS_RETURNING, "Retoure"
+        return STATUS_RETURNING, "Returning"
     if any(x in value for x in ("problem", "delay", "verzög", "nicht zugestellt")):
         return STATUS_PROBLEM, "Problem"
     if any(x in value for x in ("shipped", "versandt", "unterwegs", "transit")):
-        return STATUS_IN_TRANSIT, "Unterwegs"
+        return STATUS_IN_TRANSIT, "In transit"
     if any(x in value for x in ("preparing", "vorbereitet", "dispatching")):
-        return STATUS_PREPARING, "Vorbereitet"
+        return STATUS_PREPARING, "Preparing"
     if any(x in value for x in ("ordered", "bestellt")):
-        return STATUS_ORDERED, "Bestellt"
-    return STATUS_UNKNOWN, text or "Unbekannt"
+        return STATUS_ORDERED, "Ordered"
+    return STATUS_UNKNOWN, text or "Unknown"
 
 
 def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
