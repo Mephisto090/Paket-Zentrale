@@ -18,7 +18,7 @@
       },
       "credentials": {
         "title": "{provider}-Konto",
-        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Beim DHL-Privatkonto werden die öffentlichen Login-Parameter des ioBroker-Ablaufs als änderbare Standardwerte verwendet und der Browser-/PKCE-Login vorbereitet. Beim Geschäftskonto werden eigene Portal- oder API-Daten erfasst.",
+        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Die vorausgefüllte Client-ID und der PKCE-Verifier können unverändert übernommen werden. Lasse „Token oder Browser-Code“ zunächst leer und klicke auf „OK“. Öffne danach die angezeigte DHL-Anmelde-URL, melde dich an und bestätige SMS, E-Mail oder 2FA. Kopiere anschließend die komplette zurückgegebene dhllogin://-URL und füge sie im nächsten Schritt ein. Falls der Browser die URL nicht anzeigt, findest du sie in Chrome mit F12 im Tab „Console“.",
         "data": {
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",
