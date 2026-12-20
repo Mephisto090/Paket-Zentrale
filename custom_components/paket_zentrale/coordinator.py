@@ -69,28 +69,41 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
                 parcels = await self.provider.async_fetch(session)
         except ProviderAuthError as err:
+            self._persist_provider_session()
             raise ConfigEntryAuthFailed(str(err)) from err
         except ProviderUnavailable as err:
+            self._persist_provider_session()
             self.provider_error = str(err)
             return self.registry.active()
         except (aiohttp.ClientError, TimeoutError) as err:
+            self._persist_provider_session()
             raise UpdateFailed("Provider is currently unavailable") from err
         except ProviderError as err:
+            self._persist_provider_session()
             raise UpdateFailed(str(err)) from err
 
+        self._persist_provider_session()
         self.provider_error = None
         self.last_update_success_time = dt_util.utcnow().isoformat()
-        if hasattr(self.provider, "session_data"):
-            data = dict(self.entry.data)
-            data[CONF_TOKEN] = json.dumps(self.provider.session_data)
-            if self.provider_name == "dhl":
-                data.pop(CONF_DHL_LOGIN_CODE, None)
-                data.pop("dhl_code_verifier", None)
-            self.hass.config_entries.async_update_entry(self.entry, data=data)
         self.registry.merge(parcels)
         self.registry.archive_due()
         await self.registry.async_save()
         return self.registry.active()
+
+    def _persist_provider_session(self) -> None:
+        """Persist rotated provider tokens even when a later fetch step fails."""
+        try:
+            session_data = self.provider.session_data
+        except AttributeError:
+            return
+        if not session_data:
+            return
+        data = dict(self.entry.data)
+        data[CONF_TOKEN] = json.dumps(session_data)
+        if self.provider_name == "dhl":
+            data.pop(CONF_DHL_LOGIN_CODE, None)
+            data.pop("dhl_code_verifier", None)
+        self.hass.config_entries.async_update_entry(self.entry, data=data)
 
     @property
     def provider_label(self) -> str:
