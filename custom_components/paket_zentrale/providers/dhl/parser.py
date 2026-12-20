@@ -30,6 +30,35 @@ def _value(data: dict[str, Any], *paths: tuple[str, ...]) -> Any:
     return None
 
 
+def _shipment_entries(payload: Any) -> list[dict[str, Any]]:
+    """Find DHL shipment lists even when the response is wrapped in data/results."""
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if not isinstance(payload, dict):
+        return []
+    preferred = ("sendungen", "shipments", "parcels")
+    found: list[dict[str, Any]] = []
+
+    def walk(node: Any, depth: int = 0) -> None:
+        if depth > 4 or found:
+            return
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if str(key).casefold() in preferred and isinstance(value, list):
+                    entries = [item for item in value if isinstance(item, dict)]
+                    if entries:
+                        found.extend(entries)
+                        return
+                if isinstance(value, (dict, list)):
+                    walk(value, depth + 1)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, depth + 1)
+
+    walk(payload)
+    return found
+
+
 def _date(value: Any) -> datetime | None:
     if not value:
         return None
@@ -105,9 +134,7 @@ def _events(data: dict[str, Any]) -> list[ParcelEvent]:
 
 
 def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
-    entries = payload.get("sendungen", []) if isinstance(payload, dict) else []
-    if not isinstance(entries, list):
-        return []
+    entries = _shipment_entries(payload)
     result: list[Parcel] = []
     for item in entries:
         if not isinstance(item, dict):
@@ -138,6 +165,9 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                 ("status",),
                 ("statusText",),
                 ("statusbeschreibung",),
+                ("sendungsdetails", "sendungsverlauf", "kurzStatus"),
+                ("sendungsdetails", "sendungsverlauf", "status"),
+                ("sendungsdetails", "status"),
             )
             or "Unknown"
         )
@@ -159,13 +189,25 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                 description=_value(
                     item, ("description",), ("name",), ("bezeichnung",)
                 ) or _value(
-                    info, ("description",), ("name",), ("bezeichnung",)
+                    info,
+                    ("description",),
+                    ("name",),
+                    ("bezeichnung",),
+                    ("sendungsname",),
+                ) or _value(
+                    item, ("sendungsdetails", "sendungsname"),
                 ),
                 status=status,
                 status_text=status_text,
                 location=last.location
                 if last
-                else _value(info, ("location",), ("ort",)),
+                else _value(
+                    info,
+                    ("location",),
+                    ("ort",),
+                    ("sendungsdetails", "sendungsverlauf", "ort"),
+                    ("sendungsdetails", "sendungsverlauf", "location"),
+                ),
                 status_time=last.timestamp
                 if last
                 else _date(_value(info, ("statusTime",), ("zeitpunkt",))),
