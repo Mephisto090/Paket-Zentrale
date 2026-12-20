@@ -35,6 +35,24 @@ def build_authorization_url(client_id: str, verifier: str) -> str:
         "client_id": client_id,
         "response_type": "code",
         "scope": "openid offline_access",
+        "claims": json.dumps(
+            {
+                "id_token": {
+                    "email": None,
+                    "post_number": None,
+                    "twofa": None,
+                    "service_mask": None,
+                    "deactivate_account": None,
+                    "last_login": None,
+                    "customer_type": None,
+                    "display_name": None,
+                    "data_confirmation_required": None,
+                }
+            },
+            separators=(",", ":"),
+        ),
+        "nonce": "",
+        "login_hint": "",
         "prompt": "login",
         "ui_locales": "de-DE",
         "code_challenge": challenge,
