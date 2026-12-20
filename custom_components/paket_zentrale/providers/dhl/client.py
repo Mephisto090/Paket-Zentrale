@@ -43,7 +43,7 @@ class DHLClient:
             ) as response:
                 if response.status in (401, 403):
                     raise ProviderAuthError(
-                        "DHL-Sitzung wird nicht mehr akzeptiert"
+                        "DHL session is no longer accepted"
                     )
                 response.raise_for_status()
                 discovery = await response.json(content_type=None)
@@ -71,7 +71,7 @@ class DHLClient:
                         headers=headers,
                     ) as detail_response:
                         if detail_response.status in (401, 403):
-                            raise ProviderAuthError("DHL-Sitzung wird nicht mehr akzeptiert")
+                            raise ProviderAuthError("DHL session is no longer accepted")
                         detail_response.raise_for_status()
                         details = await detail_response.json(content_type=None)
                 result = parse_shipments(details, self.account)
@@ -81,7 +81,7 @@ class DHLClient:
                 ) as response:
                     if response.status in (401, 403):
                         raise ProviderAuthError(
-                            "DHL-Sitzung für Briefe wird nicht mehr akzeptiert"
+                            "DHL session for letter notifications is no longer accepted"
                         )
                     response.raise_for_status()
                     result.extend(
@@ -94,5 +94,5 @@ class DHLClient:
             raise
         except Exception as err:
             raise ProviderUnavailable(
-                "DHL-Antwort konnte nicht verarbeitet werden"
+                "DHL response could not be processed"
             ) from err
