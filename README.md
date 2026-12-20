@@ -1,38 +1,71 @@
 # Paket-Zentrale
 
-Native Home-Assistant-Custom-Integration for account-based parcel discovery.
+Native Home-Assistant-Integration zur automatischen, kontobasierten Paketverfolgung.
 
-## Entwicklungsstand
+## Deutsch
+
+### Entwicklungsstand
 
 **Dieses Projekt ist aktuell unfertig und nicht zur produktiven Nutzung geeignet.** Es befindet sich in aktiver Entwicklung. DHL und Amazon sind derzeit nur experimentell implementiert; ein vollständiger Live-Test mit echten Konten, eine stabile Anbieterabdeckung und eine belastbare Update-/Migrationsstrategie stehen noch aus. Bitte nicht in einer produktiven Home-Assistant-Umgebung einsetzen.
 
+### Aktueller Funktionsumfang
 
-Version `0.1.0` contains the secure Home Assistant foundation:
+Version 0.1.0 enthält das sichere Grundgerüst der Home-Assistant-Integration:
+
+- Config Flow und Options Flow
+- ein Config-Eintrag pro Anbieter-Konto
+- dauerhaftes, anbieterübergreifendes Paketregister
+- vorsichtige Deduplizierung
+- deutsche Status- und Entitätsattribute
+- Archivierung zugestellter Sendungen
+- Diagnoseinformationen ohne Geheimnisse
+- getrennte Provider-Struktur für DHL, Amazon, DPD, GLS, Hermes und UPS
+
+DHL und Amazon sind derzeit die einzigen aktiv entwickelten Anbieter. Die übrigen Anbieter sind noch nicht produktiv implementiert. 17TRACK und Mail and Packages sind ausdrücklich nicht Bestandteil dieses Projekts. Sendungsnummern werden nicht als manuelle Erkennungsquelle unterstützt. Captchas werden nicht umgangen und die TLS-Zertifikatsprüfung wird nicht deaktiviert.
+
+### Sicherheit
+
+Niemals Home-Assistant-Konfigurationseinträge, Passwörter, OTPs, Cookies, Tokens oder Anbieter-API-Schlüssel in Git committen. Anbieter-Module müssen Zertifikatsprüfung, Zeitlimits, begrenzte Wiederholungen, bereinigte Diagnoseinformationen und eine ausdrückliche erneute Anmeldung verwenden.
+
+Die Integration ist nicht mit DHL, Amazon, DPD, GLS, Hermes oder UPS verbunden oder von diesen autorisiert.
+
+### Amazon
+
+Amazon ist als vorsichtiger Connector für private Web-Sitzungen der konfigurierten EU-Shops implementiert; Standard ist amazon.de. Unterstützt werden Benutzername/Passwort sowie der Import einer Sitzung als JSON mit Cookies. Bestellverlaufsseiten werden geparst und Bestell-, Artikel-, Sendungs- und Statusdaten in das gemeinsame Paketregister übernommen.
+
+Amazon-OTP/2SV und Captchas werden erkannt. Captchas werden niemals umgangen. Bei einer abgelaufenen oder angeforderten Sitzung ist eine erneute Anmeldung oder der Import einer neuen Sitzung erforderlich. Amazon-interne HTML-Endpunkte sind keine stabile öffentliche API und können sich ändern oder automatisierten Zugriff einschränken. Die Nutzung unterliegt den Amazon-Nutzungsbedingungen und den Sicherheitsprüfungen des Kontos. Es werden keine Amazon-App-Schlüssel oder undokumentierten API-Zugangsdaten mitgeliefert.
+
+---
+
+## English
+
+### Development status
+
+**This project is currently unfinished and not suitable for production use.** It is under active development. DHL and Amazon are currently implemented only on an experimental basis; complete live testing with real accounts, stable provider coverage, and a reliable update/migration strategy are still outstanding. Do not use this integration in a production Home Assistant environment.
+
+### Current functionality
+
+Version 0.1.0 contains the secure Home Assistant foundation:
 
 - Config Flow and Options Flow
 - one config entry per provider account
-- persistent, provider-independent package registry
-- conservative deduplication identity
-- German status/entity attributes
-- archive support
+- persistent provider-independent parcel registry
+- conservative deduplication
+- German status and entity attributes
+- archiving of delivered parcels
 - diagnostics without secrets
-- provider isolation for DHL, Amazon, DPD, GLS, Hermes, and UPS
+- isolated provider structure for DHL, Amazon, DPD, GLS, Hermes, and UPS
 
-The provider account protocols are intentionally not enabled until their
-current endpoints and usage permissions have been verified. The integration
-does not include 17TRACK or Mail and Packages, does not accept manual tracking
-numbers as a discovery source, and does not bypass Captchas or TLS validation.
+DHL and Amazon are currently the only actively developed providers. The other providers are not production-ready. 17TRACK and Mail and Packages are explicitly not part of this project. Tracking numbers are not accepted as a manual discovery source. Captchas are never bypassed, and TLS certificate verification is never disabled.
 
-## Security
+### Security
 
-Never commit Home Assistant config entries, passwords, OTPs, cookies, tokens,
-or provider API keys. Provider modules must use certificate verification,
-timeouts, bounded retries, redacted diagnostics, and explicit reauthentication.
+Never commit Home Assistant config entries, passwords, OTPs, cookies, tokens, or provider API keys to Git. Provider modules must use certificate verification, timeouts, bounded retries, redacted diagnostics, and explicit reauthentication.
 
-The integration is not affiliated with DHL, Amazon, DPD, GLS, Hermes, or UPS.
+This integration is not affiliated with or endorsed by DHL, Amazon, DPD, GLS, Hermes, or UPS.
 
-## Amazon connector
+### Amazon
 
-Amazon is implemented as a guarded private-web connector for configured EU shops (default: amazon.de). It can use a Home Assistant-managed username and password, or an imported session JSON containing cookies. The connector parses order history pages and normalizes order, item, tracking and status data into the common register.
+Amazon is implemented as a guarded private-web-session connector for configured EU stores, with amazon.de as the default. It supports username/password credentials and importing a session as JSON containing cookies. Order-history pages are parsed and order, item, shipment, and status data are normalized into the common parcel registry.
 
-Amazon OTP/2SV and Captcha pages are detected. Captchas are never bypassed; an expired or challenged session requires reauthentication or a fresh session import. OTPs, passwords and cookies must not be committed or logged. Amazon private HTML endpoints are not a stable public API and may change or restrict automated access; use is subject to Amazon terms and account security checks. No Amazon app keys or undocumented API credentials are included.
+Amazon OTP/2SV and Captcha pages are detected. Captchas are never bypassed. An expired or challenged session requires reauthentication or importing a fresh session. Amazon's private HTML endpoints are not a stable public API and may change or restrict automated access. Use is subject to Amazon's terms and account security checks. No Amazon app keys or undocumented API credentials are included.
