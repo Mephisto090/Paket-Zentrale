@@ -74,7 +74,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             self.provider_error = str(err)
             return self.registry.active()
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise UpdateFailed("Anbieter momentan nicht erreichbar") from err
+            raise UpdateFailed("Provider is currently unavailable") from err
         except ProviderError as err:
             raise UpdateFailed(str(err)) from err
 
