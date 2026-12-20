@@ -70,5 +70,12 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "active_shipments": {
+        "name": "Aktive Sendungen"
+      }
+    }
   }
 }
