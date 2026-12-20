@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Paket-Zentrale",
+        "description": "Lege ein Anbieter-Konto an. Die Anbindung erfolgt ausschließlich über dein eigenes Konto.",
+        "data": {
+          "account_name": "Konto- oder Personenname",
+          "provider": "Anbieter"
+        }
+      },
+      "credentials": {
+        "title": "{provider}-Konto",
+        "description": "Passwort, Token und OTPs werden niemals geloggt.",
+        "data": {
+          "username": "Benutzername oder E-Mail",
+          "password": "Passwort",
+          "token": "Token oder Browser-Code"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Paket-Zentrale Optionen",
+        "data": {
+          "poll_interval": "Abrufintervall in Minuten",
+          "archive_days": "Archivierung nach Tagen"
+        }
+      }
+    }
+  }
+}
