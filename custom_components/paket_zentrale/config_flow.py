@@ -101,6 +101,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         {
                             vol.Optional(CONF_DHL_CLIENT_ID, default=DHL_PRIVATE_CLIENT_ID): vol.All(str, vol.Length(max=256)),
                             vol.Optional(CONF_DHL_CLIENT_SECRET, default=""): vol.All(str, vol.Length(max=512)),
+                            vol.Optional(CONF_DHL_CODE_VERIFIER, default=DHL_PRIVATE_CODE_VERIFIER): vol.All(str, vol.Length(max=256)),
                             vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
                             vol.Required(CONF_DHL_LETTERS, default=True): bool,
                         }
@@ -139,6 +140,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data_schema=vol.Schema({
                         vol.Optional(CONF_DHL_CLIENT_ID, default=""): vol.All(str, vol.Length(max=256)),
                         vol.Optional(CONF_DHL_CLIENT_SECRET, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_DHL_CODE_VERIFIER, default=DHL_PRIVATE_CODE_VERIFIER): vol.All(str, vol.Length(max=256)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
                         vol.Required(CONF_DHL_LETTERS, default=True): bool,
                     }),
@@ -146,9 +148,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
                 )
             verifier = (
-                DHL_PRIVATE_CODE_VERIFIER
-                if self._dhl_account_type == DHL_ACCOUNT_PRIVATE
-                else create_pkce_pair()[0]
+                self._dhl_data.get(CONF_DHL_CODE_VERIFIER)
+                or (DHL_PRIVATE_CODE_VERIFIER if self._dhl_account_type == DHL_ACCOUNT_PRIVATE else create_pkce_pair()[0])
             )
             self._dhl_code_verifier = verifier
             self._dhl_auth_url = build_authorization_url(
@@ -219,9 +220,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if self._reauth_entry.data.get(CONF_DHL_CLIENT_SECRET):
                 self._dhl_data[CONF_DHL_CLIENT_SECRET] = self._reauth_entry.data[CONF_DHL_CLIENT_SECRET]
             verifier = (
-                DHL_PRIVATE_CODE_VERIFIER
-                if self._dhl_account_type == DHL_ACCOUNT_PRIVATE
-                else create_pkce_pair()[0]
+                self._reauth_entry.data.get(CONF_DHL_CODE_VERIFIER)
+                or (DHL_PRIVATE_CODE_VERIFIER if self._dhl_account_type == DHL_ACCOUNT_PRIVATE else create_pkce_pair()[0])
             )
             self._dhl_code_verifier = verifier
             self._dhl_auth_url = build_authorization_url(client_id, verifier)
