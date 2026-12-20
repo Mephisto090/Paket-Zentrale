@@ -2,6 +2,19 @@
 
 All notable changes to Paket-Zentrale are documented here.
 
+## [0.1.17] - 2026-12-21
+
+### Fixed
+- Fixed DHL shipment discovery for responses that store tracking data inside nested `sendungsinfo` objects.
+- Added nested DHL status history, provider ID, description, and tracking-number parsing.
+- Prevented valid DHL shipments from being discarded when the discovery response uses nested shipment identifiers.
+
+## [0.1.16] - 2026-12-21
+
+### Fixed
+- Added the DHL browser-login URL to the reauthentication dialog.
+- Reauthentication now clearly explains how to open the URL and paste the returned `dhllogin://` URL.
+
 ## [0.1.15] - 2026-12-21
 
 ### Fixed
@@ -42,6 +55,16 @@ All notable changes to Paket-Zentrale are documented here.
 ---
 
 ## Deutsch
+
+### 0.1.17
+
+- DHL-Sendungen werden jetzt auch erkannt, wenn DHL die Trackingdaten in `sendungsinfo` verschachtelt liefert.
+- Statusverlauf, Anbieter-ID, Beschreibung und Sendungsnummer werden aus diesen verschachtelten Daten gelesen.
+
+### 0.1.16
+
+- Die DHL-Anmelde-URL wird jetzt im Dialog zur erneuten Anmeldung angezeigt.
+- Der Dialog erklärt das Öffnen der URL und das Einfügen der zurückgegebenen `dhllogin://`-URL.
 
 ### 0.1.15
 
