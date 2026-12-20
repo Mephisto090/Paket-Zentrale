@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import secrets
 import time
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from aiohttp import ClientResponseError, ClientSession
 
@@ -14,6 +16,31 @@ from ..base import ProviderAuthError, ProviderUnavailable
 
 TOKEN_URL = "https://login.dhl.de/af5f9bb6-27ad-4af4-9445-008e7a5cddb8/login/token"
 REDIRECT_URI = "dhllogin://de.deutschepost.dhl/login"
+AUTHORIZE_URL = "https://login.dhl.de/af5f9bb6-27ad-4af4-9445-008e7a5cddb8/login/authorize"
+
+
+def create_pkce_pair() -> tuple[str, str]:
+    """Create a PKCE verifier and S256 challenge for one login attempt."""
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return verifier, challenge
+
+
+def build_authorization_url(client_id: str, verifier: str) -> str:
+    """Build the DHL browser-login URL without exposing the verifier."""
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    params = {
+        "redirect_uri": REDIRECT_URI,
+        "state": secrets.token_urlsafe(24),
+        "client_id": client_id,
+        "response_type": "code",
+        "scope": "openid offline_access",
+        "prompt": "login",
+        "ui_locales": "de-DE",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    }
+    return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
 @dataclass(slots=True)

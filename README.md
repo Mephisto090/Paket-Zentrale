@@ -27,6 +27,14 @@ Never commit Home Assistant config entries, passwords, OTPs, cookies, tokens, or
 
 This integration is not affiliated with or endorsed by DHL, Amazon, DPD, GLS, Hermes, or UPS.
 
+### DHL browser login
+
+The guided DHL login generates the PKCE verifier and authorization URL inside Home Assistant. Enter a valid DHL OAuth client ID from an authorized application, open the generated URL in a normal browser, complete the DHL login including SMS or e-mail verification, and paste the returned dhllogin://... URL into the next form. The PKCE verifier and one-time browser URL are removed from the config entry after a successful token exchange. No third-party DHL app credentials are bundled.
+
+### DHL-Browseranmeldung
+
+Die geführte DHL-Anmeldung erzeugt PKCE-Verifier und Anmelde-URL innerhalb von Home Assistant. Trage eine gültige DHL-OAuth-Client-ID aus einer autorisierten Anwendung ein, öffne die erzeugte URL in einem normalen Browser, schließe die DHL-Anmeldung einschließlich SMS- oder E-Mail-Bestätigung ab und füge die zurückgegebene dhllogin://... URL im nächsten Formular ein. PKCE-Verifier und einmalige Browser-URL werden nach erfolgreichem Token-Austausch aus dem Config-Eintrag entfernt. Es werden keine fremden DHL-App-Zugangsdaten mitgeliefert.
+
 ### Amazon
 
 Amazon is implemented as a guarded private-web-session connector for configured EU stores, with amazon.de as the default. It supports username/password credentials and importing a session as JSON containing cookies. Order-history pages are parsed and order, item, shipment, and status data are normalized into the common parcel registry.

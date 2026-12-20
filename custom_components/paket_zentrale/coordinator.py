@@ -82,6 +82,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             data[CONF_TOKEN] = json.dumps(self.provider.session_data)
             if self.provider_name == "dhl":
                 data.pop(CONF_DHL_LOGIN_CODE, None)
+                data.pop("dhl_code_verifier", None)
             self.hass.config_entries.async_update_entry(self.entry, data=data)
         self.registry.merge(parcels)
         self.registry.archive_due()

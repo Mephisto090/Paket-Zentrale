@@ -8,12 +8,12 @@ from homeassistant.core import callback
 
 from .const import (
     CONF_ACCOUNT_NAME,
+    CONF_AMAZON_STORES,
     CONF_DHL_CLIENT_ID,
     CONF_DHL_CLIENT_SECRET,
     CONF_DHL_CODE_VERIFIER,
     CONF_DHL_LETTERS,
     CONF_DHL_LOGIN_CODE,
-    CONF_AMAZON_STORES,
     CONF_PASSWORD,
     CONF_PROVIDER,
     CONF_TOKEN,
@@ -24,6 +24,7 @@ from .const import (
     PROVIDERS,
     PROVIDER_LABELS,
 )
+from .providers.dhl.auth import build_authorization_url, create_pkce_pair
 
 
 class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -33,6 +34,9 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._provider: str | None = None
+        self._dhl_data: dict = {}
+        self._dhl_code_verifier: str | None = None
+        self._dhl_auth_url: str | None = None
 
     async def async_step_user(self, user_input=None):
         if user_input is None:
@@ -56,23 +60,21 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if self._provider == "dhl":
                 schema = vol.Schema(
                     {
-                        vol.Optional(CONF_DHL_LOGIN_CODE, default=""): vol.All(str, vol.Length(max=4096)),
                         vol.Optional(CONF_DHL_CLIENT_ID, default=""): vol.All(str, vol.Length(max=256)),
                         vol.Optional(CONF_DHL_CLIENT_SECRET, default=""): vol.All(str, vol.Length(max=512)),
-                        vol.Optional(CONF_DHL_CODE_VERIFIER, default=""): vol.All(str, vol.Length(max=256)),
-                        vol.Optional(CONF_USERNAME, default=""): str,
-                        vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
                         vol.Required(CONF_DHL_LETTERS, default=True): bool,
                     }
                 )
             elif self._provider == "amazon":
-                schema = vol.Schema({
-                    vol.Optional(CONF_USERNAME, default=""): str,
-                    vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
-                    vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
-                    vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
-                })
+                schema = vol.Schema(
+                    {
+                        vol.Optional(CONF_USERNAME, default=""): str,
+                        vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                        vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
+                    }
+                )
             else:
                 schema = vol.Schema(
                     {
@@ -86,6 +88,60 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data_schema=schema,
                 description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
             )
+
+        if self._provider == "dhl":
+            self._dhl_data = dict(user_input)
+            if self._dhl_data.get(CONF_TOKEN):
+                return await self._async_create_entry(self._dhl_data)
+            if not self._dhl_data.get(CONF_DHL_CLIENT_ID):
+                return self.async_show_form(
+                    step_id="credentials",
+                    data_schema=vol.Schema({
+                        vol.Optional(CONF_DHL_CLIENT_ID, default=""): vol.All(str, vol.Length(max=256)),
+                        vol.Optional(CONF_DHL_CLIENT_SECRET, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
+                        vol.Required(CONF_DHL_LETTERS, default=True): bool,
+                    }),
+                    errors={"base": "dhl_client_id_required"},
+                    description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+                )
+            verifier, _challenge = create_pkce_pair()
+            self._dhl_code_verifier = verifier
+            self._dhl_auth_url = build_authorization_url(
+                self._dhl_data[CONF_DHL_CLIENT_ID], verifier
+            )
+            return await self.async_step_dhl_browser()
+
+        return await self._async_create_entry(user_input)
+
+    async def async_step_dhl_browser(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="dhl_browser",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_DHL_LOGIN_CODE): vol.All(str, vol.Length(max=4096))}
+                ),
+                description_placeholders={"dhl_auth_url": self._dhl_auth_url or ""},
+            )
+        if not str(user_input[CONF_DHL_LOGIN_CODE]).startswith("dhllogin://"):
+            return self.async_show_form(
+                step_id="dhl_browser",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_DHL_LOGIN_CODE): vol.All(str, vol.Length(max=4096))}
+                ),
+                errors={"base": "invalid_dhl_code"},
+                description_placeholders={"dhl_auth_url": self._dhl_auth_url or ""},
+            )
+        self._dhl_data[CONF_DHL_LOGIN_CODE] = user_input[CONF_DHL_LOGIN_CODE]
+        self._dhl_data[CONF_DHL_CODE_VERIFIER] = self._dhl_code_verifier
+        if hasattr(self, "_reauth_entry"):
+            data = dict(self._reauth_entry.data)
+            data.update(self._dhl_data)
+            self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
+            return self.async_abort(reason="reauth_successful")
+        return await self._async_create_entry(self._dhl_data)
+
+    async def _async_create_entry(self, credentials: dict):
         unique_id = f"{self._provider}:{self._account_name.strip().casefold()}"
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured()
@@ -94,7 +150,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data={
                 CONF_ACCOUNT_NAME: self._account_name,
                 CONF_PROVIDER: self._provider,
-                **user_input,
+                **credentials,
             },
             options={
                 "poll_interval": DEFAULT_POLL_INTERVAL,
@@ -108,27 +164,48 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._reauth_entry is None:
             return self.async_abort(reason="reauth_failed")
         self._provider = self._reauth_entry.data.get(CONF_PROVIDER)
+        if self._provider == "dhl":
+            client_id = self._reauth_entry.data.get(CONF_DHL_CLIENT_ID)
+            if not client_id:
+                return self.async_abort(reason="reauth_failed")
+            self._dhl_data = {CONF_DHL_CLIENT_ID: client_id}
+            if self._reauth_entry.data.get(CONF_DHL_CLIENT_SECRET):
+                self._dhl_data[CONF_DHL_CLIENT_SECRET] = self._reauth_entry.data[CONF_DHL_CLIENT_SECRET]
+            verifier, _challenge = create_pkce_pair()
+            self._dhl_code_verifier = verifier
+            self._dhl_auth_url = build_authorization_url(client_id, verifier)
+            return await self.async_step_reauth_confirm(user_input)
         return await self.async_step_reauth_confirm(user_input)
 
     async def async_step_reauth_confirm(self, user_input=None):
         if user_input is None:
+            if self._provider == "dhl":
+                return self.async_show_form(
+                    step_id="reauth_confirm",
+                    data_schema=vol.Schema(
+                        {vol.Required(CONF_DHL_LOGIN_CODE): vol.All(str, vol.Length(max=4096))}
+                    ),
+                    description_placeholders={
+                        "provider": PROVIDER_LABELS[self._provider],
+                        "dhl_auth_url": self._dhl_auth_url or "",
+                    },
+                )
             return self.async_show_form(
                 step_id="reauth_confirm",
                 data_schema=vol.Schema(
-                    ({
-                        vol.Optional(CONF_DHL_LOGIN_CODE, default=""): vol.All(str, vol.Length(max=4096)),
-                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
-                    } if self._provider == "dhl" else {
+                    {
                         vol.Optional(CONF_USERNAME, default=""): str,
                         vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
                         vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
-                    })
+                    }
                 ),
                 description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
             )
+        if self._provider == "dhl":
+            return await self.async_step_dhl_browser(user_input)
         data = dict(self._reauth_entry.data)
-        for key in (CONF_DHL_LOGIN_CODE, CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_STORES):
+        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_STORES):
             if user_input.get(key):
                 data[key] = user_input[key]
         self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)

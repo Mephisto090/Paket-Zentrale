@@ -1,6 +1,10 @@
 from datetime import date
 
-from custom_components.paket_zentrale.providers.dhl.auth import DHLSession
+from custom_components.paket_zentrale.providers.dhl.auth import (
+    DHLSession,
+    build_authorization_url,
+    create_pkce_pair,
+)
 from custom_components.paket_zentrale.providers.dhl.parser import (
     normalize_status,
     parse_letters,
@@ -59,3 +63,12 @@ def test_session_handles_expiry_without_logging_or_transforming_secrets():
     session = DHLSession.from_value({"access_token": "fixture-access", "expires_in": 3600})
     assert session.valid()
     assert session.access_token == "fixture-access"
+
+
+def test_pkce_url_contains_challenge_but_not_verifier():
+    verifier, challenge = create_pkce_pair()
+    url = build_authorization_url("fixture-client-id", verifier)
+    assert "client_id=fixture-client-id" in url
+    assert "code_challenge=" in url
+    assert verifier not in url
+    assert challenge in url

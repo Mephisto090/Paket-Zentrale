@@ -11,7 +11,7 @@
       },
       "credentials": {
         "title": "{provider}-Konto",
-        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Amazon nutzt eine private Sitzung; Captchas werden nicht umgangen.",
+        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Für DHL wird die PKCE-Anmeldung automatisch vorbereitet; eine fremde App-ID wird nicht mitgeliefert.",
         "data": {
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",
@@ -26,7 +26,7 @@
       },
       "reauth_confirm": {
         "title": "{provider} erneut anmelden",
-        "description": "Die Sitzung ist abgelaufen. Gib eine neue Anmeldung oder Sitzung ein.",
+        "description": "Die Sitzung ist abgelaufen. Öffne die angezeigte DHL-URL und füge danach die dhllogin://-URL ein.",
         "data": {
           "dhl_login_code": "Neuer DHL-Browsercode",
           "username": "Benutzername oder E-Mail",
@@ -34,12 +34,23 @@
           "amazon_stores": "Amazon-Shops (kommagetrennt)",
           "token": "Neue Sitzung als JSON"
         }
+      },
+      "dhl_browser": {
+        "title": "DHL-Browseranmeldung",
+        "description": "Öffne diese DHL-Anmelde-URL in einem normalen Browser, melde dich an und kopiere anschließend die zurückgegebene dhllogin://-URL hier hinein. Die URL kann nach der Anmeldung zunächst wie ein fehlgeschlagener Link aussehen.\n\n{dhl_auth_url}",
+        "data": {
+          "dhl_login_code": "Zurückgegebene DHL-Browser-URL"
+        }
       }
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet.",
       "reauth_failed": "Das Konto für die erneute Anmeldung wurde nicht gefunden.",
       "reauth_successful": "Anmeldung aktualisiert."
+    },
+    "error": {
+      "invalid_dhl_code": "Die URL muss mit dhllogin:// beginnen.",
+      "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt."
     }
   },
   "options": {
