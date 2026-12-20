@@ -1,0 +1,86 @@
+"""Amazon order and shipment HTML normalization."""
+
+from __future__ import annotations
+
+import re
+from html import unescape
+from typing import Any
+
+from ...const import (
+    STATUS_DELIVERED,
+    STATUS_IN_TRANSIT,
+    STATUS_ORDERED,
+    STATUS_OUT_FOR_DELIVERY,
+    STATUS_PREPARING,
+    STATUS_PROBLEM,
+    STATUS_RETURNING,
+    STATUS_UNKNOWN,
+)
+from ...models import Parcel
+
+_ORDER_ID = re.compile(r'(?:orderID|orderId|order-id)[=\": ]+([0-9-]{8,})', re.I)
+_TRACKING = re.compile(r"\b(?:TBA[0-9A-Z]{8,}|[0-9]{10,30})\b", re.I)
+_TAG_TEXT = re.compile(r'<(?:span|div|a|p)[^>]*(?:data-status|data-tracking-number|data-item-title|data-title)=[\"\']([^\"\']+)[\"\'][^>]*>(.*?)</', re.I | re.S)
+_HTML = re.compile(r"<[^>]+>")
+
+
+def _clean(value: str) -> str:
+    return " ".join(unescape(_HTML.sub(" ", value)).split())
+
+
+def normalize_status(text: str | None) -> tuple[str, str]:
+    value = (text or "").casefold()
+    if any(x in value for x in ("delivered", "zugestellt")):
+        return STATUS_DELIVERED, "Zugestellt"
+    if any(x in value for x in ("out for delivery", "in zustellung", "wird heute")):
+        return STATUS_OUT_FOR_DELIVERY, "In Zustellung"
+    if any(x in value for x in ("return", "retoure", "rücksend")):
+        return STATUS_RETURNING, "Retoure"
+    if any(x in value for x in ("problem", "delay", "verzög", "nicht zugestellt")):
+        return STATUS_PROBLEM, "Problem"
+    if any(x in value for x in ("shipped", "versandt", "unterwegs", "transit")):
+        return STATUS_IN_TRANSIT, "Unterwegs"
+    if any(x in value for x in ("preparing", "vorbereitet", "dispatching")):
+        return STATUS_PREPARING, "Vorbereitet"
+    if any(x in value for x in ("ordered", "bestellt")):
+        return STATUS_ORDERED, "Bestellt"
+    return STATUS_UNKNOWN, text or "Unbekannt"
+
+
+def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
+    """Parse only order/shipment metadata; never retain raw HTML."""
+    order_ids = list(dict.fromkeys(_ORDER_ID.findall(html)))
+    if not order_ids:
+        order_ids = [f"html-{index}" for index, _ in enumerate(re.finditer(r"order", html, re.I), 1)]
+    tags = [_clean(match.group(1)) or _clean(match.group(2)) for match in _TAG_TEXT.finditer(html)]
+    tracking_numbers = list(dict.fromkeys(_TRACKING.findall(html)))
+    status_text = _clean(html)
+    status, status_de = normalize_status(status_text)
+    description = tags[0] if tags else None
+    result: list[Parcel] = []
+    for index, order_id in enumerate(order_ids):
+        tracking = tracking_numbers[index] if index < len(tracking_numbers) else None
+        result.append(
+            Parcel(
+                provider="amazon",
+                provider_id=f"{store}:{order_id}",
+                tracking_number=tracking,
+                order_number=order_id if order_id.startswith("20") else None,
+                description=description,
+                status=status,
+                status_text=status_de,
+                account=account,
+            )
+        )
+    return result
+
+
+def detect_auth_state(html: str) -> str | None:
+    value = html.casefold()
+    if any(x in value for x in ("captcha", "cvf_captcha", "löse das rätsel")):
+        return "captcha"
+    if any(x in value for x in ("verification-code", "bestätigungscode", "transactionapproval", "one-time password")):
+        return "otp_required"
+    if "amazon anmelden" in value or "/ap/signin" in value:
+        return "login_required"
+    return None

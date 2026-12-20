@@ -7,6 +7,7 @@ from aiohttp import ClientSession
 from ..const import PROVIDER_LABELS
 from ..models import Parcel
 from .base import ProviderClient, ProviderUnavailable
+from .amazon import AmazonProvider
 from .dhl import DHLProvider
 
 
@@ -21,9 +22,6 @@ class AccountProvider(ProviderClient):
             "Der Kontozugriff ist in dieser Version noch nicht freigegeben."
         )
 
-
-class AmazonProvider(AccountProvider):
-    provider = "amazon"
 
 
 class DPDProvider(AccountProvider):

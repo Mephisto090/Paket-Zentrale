@@ -11,7 +11,7 @@
       },
       "credentials": {
         "title": "{provider}-Konto",
-        "description": "Passwort, Token und OTPs werden niemals geloggt. OTPs werden nur während einer Reauthentifizierung verwendet.",
+        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Amazon nutzt eine private Sitzung; Captchas werden nicht umgangen.",
         "data": {
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",
@@ -20,22 +20,26 @@
           "dhl_client_id": "DHL-OAuth-Client-ID",
           "dhl_client_secret": "DHL-OAuth-Client-Secret",
           "dhl_code_verifier": "DHL-PKCE-Code-Verifier",
-          "dhl_letters": "Briefsendungen abrufen"
+          "dhl_letters": "Briefsendungen abrufen",
+          "amazon_stores": "Amazon-Shops (kommagetrennt)"
         }
       },
       "reauth_confirm": {
         "title": "{provider} erneut anmelden",
-        "description": "Die DHL-Sitzung ist abgelaufen. Gib einen neuen Browsercode oder eine neue Sitzung ein.",
+        "description": "Die Sitzung ist abgelaufen. Gib eine neue Anmeldung oder Sitzung ein.",
         "data": {
           "dhl_login_code": "Neuer DHL-Browsercode",
-          "token": "Neue DHL-Sitzung als JSON"
+          "username": "Benutzername oder E-Mail",
+          "password": "Passwort",
+          "amazon_stores": "Amazon-Shops (kommagetrennt)",
+          "token": "Neue Sitzung als JSON"
         }
       }
     },
     "abort": {
       "already_configured": "Dieses Konto ist bereits eingerichtet.",
       "reauth_failed": "Das Konto für die erneute Anmeldung wurde nicht gefunden.",
-      "reauth_successful": "DHL-Anmeldung aktualisiert."
+      "reauth_successful": "Anmeldung aktualisiert."
     }
   },
   "options": {

@@ -77,10 +77,11 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             raise UpdateFailed(str(err)) from err
 
         self.provider_error = None
-        if self.provider_name == "dhl" and hasattr(self.provider, "session_data"):
+        if hasattr(self.provider, "session_data"):
             data = dict(self.entry.data)
             data[CONF_TOKEN] = json.dumps(self.provider.session_data)
-            data.pop(CONF_DHL_LOGIN_CODE, None)
+            if self.provider_name == "dhl":
+                data.pop(CONF_DHL_LOGIN_CODE, None)
             self.hass.config_entries.async_update_entry(self.entry, data=data)
         self.registry.merge(parcels)
         self.registry.archive_due()

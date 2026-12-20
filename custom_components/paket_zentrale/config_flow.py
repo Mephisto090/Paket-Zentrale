@@ -13,6 +13,7 @@ from .const import (
     CONF_DHL_CODE_VERIFIER,
     CONF_DHL_LETTERS,
     CONF_DHL_LOGIN_CODE,
+    CONF_AMAZON_STORES,
     CONF_PASSWORD,
     CONF_PROVIDER,
     CONF_TOKEN,
@@ -65,6 +66,13 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Required(CONF_DHL_LETTERS, default=True): bool,
                     }
                 )
+            elif self._provider == "amazon":
+                schema = vol.Schema({
+                    vol.Optional(CONF_USERNAME, default=""): str,
+                    vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
+                    vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                    vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
+                })
             else:
                 schema = vol.Schema(
                     {
@@ -107,15 +115,20 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(
                 step_id="reauth_confirm",
                 data_schema=vol.Schema(
-                    {
+                    ({
                         vol.Optional(CONF_DHL_LOGIN_CODE, default=""): vol.All(str, vol.Length(max=4096)),
-                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=8192)),
-                    }
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                    } if self._provider == "dhl" else {
+                        vol.Optional(CONF_USERNAME, default=""): str,
+                        vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
+                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                        vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
+                    })
                 ),
                 description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
             )
         data = dict(self._reauth_entry.data)
-        for key in (CONF_DHL_LOGIN_CODE, CONF_TOKEN):
+        for key in (CONF_DHL_LOGIN_CODE, CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_STORES):
             if user_input.get(key):
                 data[key] = user_input[key]
         self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
