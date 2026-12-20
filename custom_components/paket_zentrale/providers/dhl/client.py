@@ -7,7 +7,7 @@ from typing import Any
 from aiohttp import ClientResponseError, ClientSession
 
 from .auth import DHLAuth
-from .parser import parse_letters, parse_shipments
+from .parser import _shipment_entries, parse_letters, parse_shipments
 from ...models import Parcel
 from ..base import ProviderAuthError, ProviderUnavailable
 
@@ -48,8 +48,7 @@ class DHLClient:
                 response.raise_for_status()
                 discovery = await response.json(content_type=None)
                 shipment_ids = []
-                if isinstance(discovery, dict) and isinstance(discovery.get("sendungen"), list):
-                    for shipment in discovery["sendungen"]:
+                for shipment in _shipment_entries(discovery):
                         if not isinstance(shipment, dict):
                             continue
                         info = shipment.get("sendungsinfo")
