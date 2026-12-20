@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.18] - 2026-12-21
+
+### Fixed
+- Parse the DHL response schema used by the private account view, including `sendungsdetails.sendungsverlauf`.
+- Detect shipments in wrapped response containers instead of requiring a top-level `sendungen` list.
+- Read DHL shipment names and locations from the nested shipment details.
+
+
 All notable changes to Paket-Zentrale are documented here.
 
 ## [0.1.17] - 2026-12-21
