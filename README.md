@@ -1,5 +1,7 @@
 # Paket-Zentrale
 
+[Changelog](CHANGELOG.md)
+
 ## English
 
 ### Development status
