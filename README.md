@@ -14,7 +14,7 @@ Version 0.1.0 contains the secure Home Assistant foundation:
 - one config entry per provider account
 - persistent provider-independent parcel registry
 - conservative deduplication
-- German status and entity attributes
+- English status text and entity attributes
 - archiving of delivered parcels
 - diagnostics without secrets
 - isolated provider structure for DHL, Amazon, DPD, GLS, Hermes, and UPS
