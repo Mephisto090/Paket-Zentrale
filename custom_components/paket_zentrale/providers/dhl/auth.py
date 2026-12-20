@@ -158,11 +158,10 @@ class DHLAuth:
             "Accept": "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
         }
-        secret = self.config.get("dhl_client_secret")
-        if secret:
-            headers["Authorization"] = "Basic " + base64.b64encode(
-                f"{client_id}:{secret}".encode()
-            ).decode()
+        secret = self.config.get("dhl_client_secret") or ""
+        headers["Authorization"] = "Basic " + base64.b64encode(
+            f"{client_id}:{secret}".encode()
+        ).decode()
         try:
             async with http.post(TOKEN_URL, data=data, headers=headers) as response:
                 if response.status in (400, 401, 403):
@@ -195,11 +194,10 @@ class DHLAuth:
             "Accept": "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
         }
-        secret = self.config.get("dhl_client_secret")
-        if secret:
-            headers["Authorization"] = "Basic " + base64.b64encode(
-                f"{client_id}:{secret}".encode()
-            ).decode()
+        secret = self.config.get("dhl_client_secret") or ""
+        headers["Authorization"] = "Basic " + base64.b64encode(
+            f"{client_id}:{secret}".encode()
+        ).decode()
         try:
             async with http.post(TOKEN_URL, data=data, headers=headers) as response:
                 if response.status in (400, 401, 403):
