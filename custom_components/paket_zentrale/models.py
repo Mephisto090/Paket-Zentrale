@@ -31,7 +31,7 @@ class Parcel:
     order_number: str | None = None
     description: str | None = None
     status: str = "unknown"
-    status_text: str = "Unbekannt"
+    status_text: str = "Unknown"
     location: str | None = None
     status_time: datetime | None = None
     estimated_delivery: datetime | None = None
