@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.21] - 2026-12-21
+
+### Added
+- Added redacted DHL response-shape diagnostics containing only JSON keys, list lengths, and parsed counts.
+- No tokens, cookies, tracking numbers, or shipment contents are exposed.
+
+
 ## [0.1.20] - 2026-12-21
 
 ### Fixed
