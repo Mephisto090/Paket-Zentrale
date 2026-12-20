@@ -1,0 +1,6 @@
+Paket-Zentrale does not include 17TRACK or Mail and Packages.
+
+The project design was informed by the MIT-licensed ioBroker.parcel adapter,
+but no provider credentials, cookies, tokens, API keys, or TLS workarounds are
+copied into this integration. If source code is later adapted from
+ioBroker.parcel, its copyright and MIT license notice must be retained.
