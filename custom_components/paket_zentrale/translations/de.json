@@ -9,9 +9,16 @@
           "provider": "Anbieter"
         }
       },
+      "dhl_type": {
+        "title": "DHL-Kontotyp",
+        "description": "Privatkunde: DHL-Konto für private Bestellungen und Sendungen. Geschäftskunde: DHL-Geschäftszugang mit eigenen Portal- oder API-Zugangsdaten. Die Geschäftskunden-Anbindung ist derzeit vorbereitet, aber noch nicht produktionsreif.",
+        "data": {
+          "dhl_account_type": "Kontotyp"
+        }
+      },
       "credentials": {
         "title": "{provider}-Konto",
-        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Für DHL wird die PKCE-Anmeldung automatisch vorbereitet; eine fremde App-ID wird nicht mitgeliefert.",
+        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. Beim DHL-Privatkonto werden die öffentlichen Login-Parameter des ioBroker-Ablaufs als änderbare Standardwerte verwendet und der Browser-/PKCE-Login vorbereitet. Beim Geschäftskonto werden eigene Portal- oder API-Daten erfasst.",
         "data": {
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",

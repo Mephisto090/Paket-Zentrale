@@ -15,11 +15,17 @@ CONF_DHL_CLIENT_ID: Final = "dhl_client_id"
 CONF_DHL_CLIENT_SECRET: Final = "dhl_client_secret"
 CONF_DHL_CODE_VERIFIER: Final = "dhl_code_verifier"
 CONF_DHL_LETTERS: Final = "dhl_letters"
+CONF_DHL_ACCOUNT_TYPE: Final = "dhl_account_type"
 CONF_AMAZON_STORES: Final = "amazon_stores"
 CONF_ACCOUNT_NAME: Final = "account_name"
 CONF_POLL_INTERVAL: Final = "poll_interval"
 CONF_ARCHIVE_DAYS: Final = "archive_days"
 CONF_EXPERIMENTAL: Final = "experimental"
+
+DHL_ACCOUNT_PRIVATE: Final = "private"
+DHL_ACCOUNT_BUSINESS: Final = "business"
+DHL_PRIVATE_CLIENT_ID: Final = "83471082-5c13-4fce-8dcb-19d2a3fca413"
+DHL_PRIVATE_CODE_VERIFIER: Final = "zmVs5AKfGvv45a9aUvuOid9a_erOirp7XL1sn9kWT_o"
 
 DEFAULT_POLL_INTERVAL: Final = 60
 DEFAULT_ARCHIVE_DAYS: Final = 30
