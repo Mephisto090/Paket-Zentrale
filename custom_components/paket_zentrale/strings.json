@@ -76,7 +76,8 @@
         "title": "Paket-Zentrale options",
         "data": {
           "poll_interval": "Polling interval in minutes",
-          "archive_days": "Archive after days"
+          "archive_days": "Archive after days",
+          "debug_logging": "Enable safe provider debug logging"
         }
       }
     }
