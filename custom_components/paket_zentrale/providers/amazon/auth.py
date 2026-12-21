@@ -253,7 +253,13 @@ class AmazonAuth:
                 )
 
             if state == "otp_required":
-                otp = otp or (generate_totp(self.totp_secret) if self.totp_secret else None)
+                if not otp and self.totp_secret:
+                    try:
+                        otp = generate_totp(self.totp_secret)
+                    except ValueError as err:
+                        raise ProviderAuthError(
+                            "Amazon authenticator secret is invalid"
+                        ) from err
                 if not otp:
                     raise ProviderAuthError(
                         "Amazon OTP or 2SV code required; re-authentication needed"
