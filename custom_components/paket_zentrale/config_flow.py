@@ -202,6 +202,25 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._amazon_data = dict(user_input)
         if self._amazon_data.get(CONF_AMAZON_TOTP_SECRET):
             return await self.async_step_amazon_totp()
+        return await self.async_step_amazon_otp()
+
+    async def async_step_amazon_otp(self, user_input=None):
+        """Collect a one-time SMS or 2FA code for the initial Amazon login."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="amazon_otp",
+                data_schema=vol.Schema(
+                    {
+                        vol.Optional(
+                            CONF_AMAZON_OTP,
+                            default="",
+                        ): vol.All(str, vol.Length(max=32))
+                    }
+                ),
+            )
+        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
+        if otp:
+            self._amazon_data[CONF_AMAZON_OTP] = otp
         return await self._async_create_entry(self._amazon_data)
 
     async def async_step_amazon_totp(self, user_input=None):
@@ -228,7 +247,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
                 description_placeholders={"amazon_otp": otp},
             )
-        return await self._async_create_entry(self._amazon_data)
+        return await self.async_step_amazon_otp()
 
     async def async_step_dhl_browser(self, user_input=None):
         if user_input is None:
@@ -328,6 +347,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
                         vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(str, vol.Length(max=128)),
                         vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
+                        vol.Optional(CONF_AMAZON_OTP, default=""): vol.All(str, vol.Length(max=32)),
                     }
                 ),
                 description_placeholders={
@@ -342,6 +362,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # username, password, marketplace, and the saved 2FA secret unless
         # the user explicitly enters a replacement value.
         data.pop(CONF_TOKEN, None)
+        # The SMS/2FA one-time password is only a handoff to the first login.
+        data.pop(CONF_AMAZON_OTP, None)
         for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
             if user_input.get(key):
                 data[key] = user_input[key]
@@ -349,6 +371,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data[CONF_AMAZON_TOTP_SECRET] = user_input[CONF_AMAZON_TOTP_SECRET]
         if user_input.get(CONF_TOKEN):
             data[CONF_TOKEN] = user_input[CONF_TOKEN]
+        if user_input.get(CONF_AMAZON_OTP):
+            data[CONF_AMAZON_OTP] = user_input[CONF_AMAZON_OTP]
         self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
         return self.async_abort(reason="reauth_successful")
 
