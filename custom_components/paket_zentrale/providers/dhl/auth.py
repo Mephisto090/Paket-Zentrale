@@ -183,6 +183,10 @@ class DHLAuth:
         self.session = DHLSession.from_value(payload)
         if not self.session.access_token:
             raise ProviderAuthError("DHL authentication returned no access token")
+        # A dhllogin:// value is single-use. Do not let the provider reuse it
+        # on the next update; the coordinator persists the exchanged session
+        # and removes the configured browser code.
+        self.config["dhl_login_code"] = None
         return self.session
 
     async def async_refresh(self, http: ClientSession) -> DHLSession:
