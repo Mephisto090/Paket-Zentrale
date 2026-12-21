@@ -56,9 +56,15 @@ class AmazonClient:
                     state = detect_auth_state(html)
                     if state == "captcha":
                         raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
-                    if state in {"login_required", "otp_required"}:
+                    if state == "otp_required":
+                        self.auth.auth_stage = "otp_requested"
                         raise ProviderAuthError(
-                            f"Amazon-{store}: erneute Anmeldung erforderlich"
+                            f"Amazon-{store}: OTP/Verifizierung erforderlich"
+                        )
+                    if state == "login_required":
+                        raise ProviderAuthError(
+                            f"Amazon-{store}: erneute Anmeldung erforderlich "
+                            f"(auth_stage={self.auth.auth_stage})"
                         )
                 result.extend(parse_orders(html, store, self.account))
             except (ProviderAuthError, ProviderUnavailable):
