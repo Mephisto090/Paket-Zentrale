@@ -252,6 +252,9 @@ class AmazonAuth:
 
             form.pop("=", None)
             form.pop("undefined", None)
+            # Some current Amazon regional forms require the email again on
+            # the password POST, even when it was submitted on a prior step.
+            form["email"] = self.username
             form["rememberMe"] = "true"
             form["password"] = self.password
             html, response_url = await self._post_form(
