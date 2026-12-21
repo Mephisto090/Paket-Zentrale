@@ -49,6 +49,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         )
         provider_class = PROVIDER_CLASSES[self.provider_name]
         self.provider_error: str | None = None
+        self.authentication_required = False
         self.last_update_success_time: str | None = None
         self.provider_status_counts: dict[str, int] = {}
         self.registry_status_counts: dict[str, int] = {}
@@ -85,6 +86,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
                 parcels = await self.provider.async_fetch(session)
         except ProviderAuthError as err:
+            self.authentication_required = True
             self._persist_provider_session()
             raise ConfigEntryAuthFailed(str(err)) from err
         except ProviderUnavailable as err:
@@ -100,6 +102,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
 
         self._persist_provider_session()
         self.provider_error = None
+        self.authentication_required = False
         self.last_update_success_time = dt_util.utcnow().isoformat()
         self.provider_status_counts = dict(Counter(parcel.status for parcel in parcels))
         self.registry.merge(parcels)
