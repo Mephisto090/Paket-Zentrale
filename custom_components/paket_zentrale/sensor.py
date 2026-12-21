@@ -41,6 +41,7 @@ from .coordinator import PaketZentraleCoordinator
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
+    """Create one overview entity plus technical diagnostics per account."""
     coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
 
     entities: list[SensorEntity] = [
@@ -56,21 +57,6 @@ async def async_setup_entry(
         _LastSyncSensor(coordinator, entry),
         _ProviderErrorSensor(coordinator, entry),
     ]
-    known: set[str] = set()
-
-    def add_new_entities() -> None:
-        new_entities = []
-        for parcel in coordinator.data or []:
-            identity = parcel.get("identity")
-            if not identity or identity in known:
-                continue
-            known.add(identity)
-            new_entities.append(_ParcelSensor(coordinator, entry, identity))
-        if new_entities:
-            async_add_entities(new_entities)
-
-    add_new_entities()
-    coordinator.async_add_listener(add_new_entities)
     async_add_entities(entities)
 
 
@@ -108,8 +94,36 @@ class _ActiveShipmentsSensor(_Base):
             parcel.get("status", "unknown")
             for parcel in self.coordinator.data or []
         )
+        shipments = []
+        for parcel in self.coordinator.data or []:
+            shipments.append(
+                {
+                    key: parcel.get(key)
+                    for key in (
+                        "identity",
+                        "provider",
+                        "provider_id",
+                        "tracking_number",
+                        "order_number",
+                        "description",
+                        "status",
+                        "status_text",
+                        "location",
+                        "status_time",
+                        "estimated_delivery",
+                        "delivery_window",
+                        "pickup_location",
+                        "pickup_code",
+                        "return_status",
+                        "history",
+                        "account",
+                    )
+                    if parcel.get(key) is not None
+                }
+            )
         return {
             "status_counts": dict(counts),
+            "shipments": shipments,
             ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time,
             "provider_error": self.coordinator.provider_error,
         }
