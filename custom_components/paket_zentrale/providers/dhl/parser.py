@@ -300,7 +300,12 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
         text = _find_status_text(item, info, details) or "Unknown"
         status, status_text = normalize_status(text)
         history = _events(item)
-        if not history:
+        if history:
+            # DHL sometimes exposes a stale top-level status while the final
+            # event already says delivered, picked up, or returned.
+            last = history[-1]
+            status, status_text = normalize_status(last.text)
+        else:
             history = [
                 ParcelEvent(
                     timestamp=None,
@@ -309,7 +314,7 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                     location=None,
                 )
             ]
-        last = history[-1]
+            last = history[-1]
         result.append(
             Parcel(
                 provider="dhl",
