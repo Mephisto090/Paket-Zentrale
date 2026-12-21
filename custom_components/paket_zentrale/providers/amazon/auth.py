@@ -55,6 +55,35 @@ def _safe_query_keys(url: str) -> list[str]:
     """Return only query parameter names, never query values."""
     return sorted({key for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True)})
 
+def _redact_html(html: str, limit: int = 30000) -> str:
+    """Redact secrets and personal identifiers from an HTML trace snapshot."""
+    value = re.sub(r"<(script|style)\\b[^>]*>.*?</\\1>", "<\\1>[redacted]</\\1>", html, flags=re.I | re.S)
+    # Mask values in form controls whose names identify credentials or tokens.
+    sensitive_input = re.compile(
+        r"(<input\\b[^>]*(?:name|id)=([\\\"'])(?:[^\\\"']*"
+        r"(?:password|passwd|otp|token|secret|csrf|session|code|email|username)"
+        r"[^\\\"']*)\\2[^>]*\\bvalue=)([\\\"'])[^>]*?\\3",
+        re.I,
+    )
+    value = sensitive_input.sub(r"\\1\\3********\\3", value)
+    value = re.sub(
+        r"([?&](?:token|code|otp|session|csrf|password|email|username)=)[^&\\\"'<> ]+",
+        r"\\1********",
+        value,
+        flags=re.I,
+    )
+    value = re.sub(
+        r"\\b[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}\\b",
+        "[redacted-email]",
+        value,
+    )
+    # Tracking/order numbers are not authentication secrets, but are personal
+    # shipment data and are not needed to identify the login branch.
+    value = re.sub(r"\\b(?:TBA[0-9A-Z]{8,}|[0-9]{10,30})\\b", "[redacted-number]", value, flags=re.I)
+    if len(value) > limit:
+        return value[:limit] + "\\n[HTML trace truncated]"
+    return value
+
 def _amazon_base_url(store: str) -> str:
     """Return Amazon's canonical web host for the configured marketplace."""
     host = store.strip().lower()
@@ -155,7 +184,7 @@ class AmazonAuth:
             LOGGER.warning("Amazon debug: %s %s", event, details)
 
     def _trace_http(self, event: str, response, html: str) -> None:
-        """Log HTTP metadata without query values, headers, or response data."""
+        """Log HTTP metadata and a redacted HTML snapshot."""
         response_url = str(response.url)
         self._trace(
             event,
@@ -164,6 +193,12 @@ class AmazonAuth:
             query_keys=_safe_query_keys(response_url),
             body_chars=len(html),
         )
+        if self.debug:
+            LOGGER.warning(
+                "Amazon debug HTML snapshot (%s, redacted):\\n%s",
+                event,
+                _redact_html(html),
+            )
 
     def _trace_form(
         self,
