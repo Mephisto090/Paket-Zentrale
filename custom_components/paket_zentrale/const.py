@@ -23,6 +23,7 @@ CONF_ACCOUNT_NAME: Final = "account_name"
 CONF_POLL_INTERVAL: Final = "poll_interval"
 CONF_ARCHIVE_DAYS: Final = "archive_days"
 CONF_EXPERIMENTAL: Final = "experimental"
+CONF_DEBUG_LOGGING: Final = "debug_logging"
 
 DHL_ACCOUNT_PRIVATE: Final = "private"
 DHL_ACCOUNT_BUSINESS: Final = "business"
