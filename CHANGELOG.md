@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.36] - 2026-12-21
+
+### Fixed
+- Automatically retry Amazon authentication once when the persisted session cookie has expired.
+- Reuse the saved Amazon credentials and authenticator secret for the automatic reconnect.
+- Keep CAPTCHA and manual OTP requirements as explicit reauthentication states.
+
 ## [0.1.35] - 2026-12-21
 
 ### Fixed
