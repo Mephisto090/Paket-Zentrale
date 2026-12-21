@@ -34,5 +34,8 @@ async def async_get_config_entry_diagnostics(
             "provider_response_shape": getattr(
                 getattr(coordinator, "provider", None), "last_response_shape", {}
             ) if coordinator else {},
+            "provider_debug_info": getattr(
+                getattr(coordinator, "provider", None), "debug_info", {}
+            ) if coordinator else {},
         },
     }
