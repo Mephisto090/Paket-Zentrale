@@ -65,6 +65,11 @@
         "data": {
           "amazon_otp": "Amazon one-time password"
         }
+      },
+      "amazon_2fa_confirm": {
+        "title": "Confirm Amazon two-factor authentication",
+        "description": "Press OK to start the Amazon login. Amazon will then send a one-time password if required. After the code arrives, enter it in the next step.",
+        "data": {}
       }
     },
     "abort": {
