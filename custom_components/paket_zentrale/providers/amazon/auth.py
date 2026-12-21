@@ -109,6 +109,8 @@ class AmazonAuth:
         # Secret-free diagnostic stage for Home Assistant entities/logs.
         self.auth_stage = "idle"
         self.auth_challenge = "unknown"
+        # Kept only in memory between the credential and OTP form steps.
+        self._pending_otp: dict | None = None
 
     @staticmethod
     def _headers(
@@ -155,14 +157,106 @@ class AmazonAuth:
         url: str,
         form: dict[str, str],
         base: str,
+        cookies: dict[str, str] | None = None,
     ) -> tuple[str, str]:
+        headers = self._headers(base, url, form=True)
+        if cookies:
+            headers["Cookie"] = "; ".join(
+                f"{key}={value}" for key, value in cookies.items()
+            )
         async with http.post(
             url,
             data=form,
-            headers=self._headers(base, url, form=True),
+            headers=headers,
         ) as response:
             response.raise_for_status()
             return await response.text(), str(response.url)
+
+    @staticmethod
+    def _cookies(http: ClientSession, base: str) -> dict[str, str]:
+        """Return cookies without exposing them to logs or diagnostics."""
+        jar = http.cookie_jar.filter_cookies(base)
+        return {name: cookie.value for name, cookie in jar.items()}
+
+    @staticmethod
+    def _prepare_otp_form(html: str, response_url: str) -> tuple[dict[str, str], str]:
+        parser = _FormParser()
+        parser.feed(html)
+        verify_url = urljoin(response_url, parser.action or "/ap/signin")
+        verify_form = dict(parser.hidden)
+        verify_form.pop("undefined", None)
+        otp_fields = [
+            name
+            for name, (input_type, _value) in parser.inputs.items()
+            if input_type in {"text", "tel", "number"} and any(
+                marker in name.casefold()
+                for marker in ("otp", "code", "verification", "auth-mfa")
+            )
+        ]
+        for field in otp_fields:
+            verify_form[field] = ""
+        verify_form.update(
+            {
+                "action": "code",
+                "code": "",
+                "otpCode": "",
+                "auth-mfa-otpcode": "",
+                "rememberDevice": "true",
+            }
+        )
+        return verify_form, verify_url
+
+    async def _submit_otp(self, http: ClientSession, otp: str) -> AmazonSession:
+        if not self._pending_otp:
+            raise ProviderAuthError("Amazon OTP session is no longer available")
+        pending = self._pending_otp
+        form = dict(pending["form"])
+        for key in list(form):
+            if key.casefold() in {"otp", "otpcode", "code", "verificationcode", "auth-mfa-otpcode"}:
+                form[key] = otp
+        form.update(
+            {
+                "action": "code",
+                "code": otp,
+                "otpCode": otp,
+                "auth-mfa-otpcode": otp,
+                "rememberDevice": "true",
+            }
+        )
+        self.auth_stage = "otp_submitted"
+        html, _ = await self._post_form(
+            http, pending["url"], form, pending["base"], pending["cookies"]
+        )
+        self.auth_challenge = detect_auth_challenge(html)
+        state = detect_auth_state(html)
+        if state == "captcha":
+            self.auth_stage = "captcha_required"
+            raise ProviderUnavailable("Amazon CAPTCHA detected; manual sign-in required")
+        if state in {"otp_required", "login_required"}:
+            self.auth_stage = "otp_rejected"
+            raise ProviderAuthError("Amazon OTP was not accepted")
+        cookies = self._cookies(http, pending["base"])
+        if not cookies:
+            raise ProviderAuthError("Amazon sign-in returned no session")
+        self._pending_otp = None
+        self.session = AmazonSession(cookies)
+        self.auth_stage = "session_created"
+        return self.session
+
+    def pending_otp_data(self) -> dict | None:
+        """Return the pending challenge state for the next config-flow step."""
+        if not self._pending_otp:
+            return None
+        return {
+            "base": self._pending_otp["base"],
+            "url": self._pending_otp["url"],
+            "form": dict(self._pending_otp["form"]),
+            "cookies": dict(self._pending_otp["cookies"]),
+        }
+
+    def restore_pending_otp(self, pending: dict | None) -> None:
+        """Restore an in-memory challenge after the config-flow form returns."""
+        self._pending_otp = pending
 
     async def async_ensure_session(
         self,
@@ -282,6 +376,13 @@ class AmazonAuth:
 
             if state == "otp_required":
                 self.auth_stage = "otp_requested"
+                verify_form, verify_url = self._prepare_otp_form(html, response_url)
+                self._pending_otp = {
+                    "base": base,
+                    "url": verify_url,
+                    "form": dict(verify_form),
+                    "cookies": self._cookies(http, base),
+                }
                 if not otp and self.totp_secret:
                     try:
                         otp = generate_totp(self.totp_secret)
@@ -293,44 +394,7 @@ class AmazonAuth:
                     raise ProviderAuthError(
                         "Amazon OTP or 2SV code required; re-authentication needed"
                     )
-                verify_parser = _FormParser()
-                verify_parser.feed(html)
-                verify_url = urljoin(response_url, verify_parser.action or "/ap/signin")
-                verify_form = dict(verify_parser.hidden)
-                verify_form.pop("undefined", None)
-                otp_fields = [
-                    name
-                    for name, (input_type, _value) in verify_parser.inputs.items()
-                    if input_type in {"text", "tel", "number"} and any(
-                        marker in name.casefold()
-                        for marker in ("otp", "code", "verification", "auth-mfa")
-                    )
-                ]
-                for field in otp_fields:
-                    verify_form[field] = otp
-                verify_form.update(
-                    {
-                        "action": "code",
-                        "code": otp,
-                        "otpCode": otp,
-                        "auth-mfa-otpcode": otp,
-                        "rememberDevice": "true",
-                    }
-                )
-                self.auth_stage = "otp_submitted"
-                html, _ = await self._post_form(
-                    http, verify_url, verify_form, base
-                )
-                self.auth_challenge = detect_auth_challenge(html)
-                state = detect_auth_state(html)
-                if state == "captcha":
-                    self.auth_stage = "captcha_required"
-                    raise ProviderUnavailable(
-                        "Amazon CAPTCHA detected; manual sign-in required"
-                    )
-                if state in {"otp_required", "login_required"}:
-                    self.auth_stage = "otp_rejected"
-                    raise ProviderAuthError("Amazon OTP was not accepted")
+                return await self._submit_otp(http, otp)
 
             if state == "login_required":
                 self.auth_stage = "login_rejected"
