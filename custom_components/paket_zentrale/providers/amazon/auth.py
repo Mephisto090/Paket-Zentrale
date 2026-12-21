@@ -8,6 +8,7 @@ logs. CAPTCHA remains a manual user action.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -18,6 +19,8 @@ from aiohttp import ClientResponseError, ClientSession
 from ..base import ProviderAuthError, ProviderUnavailable
 from .parser import detect_auth_challenge, detect_auth_state
 from ...amazon_flow import generate_totp
+
+LOGGER = logging.getLogger(__name__)
 
 
 def _amazon_base_url(store: str) -> str:
@@ -101,16 +104,23 @@ class AmazonAuth:
         username: str | None,
         password: str | None,
         totp_secret: str | None = None,
+        debug: bool = False,
     ) -> None:
         self.session = session
         self.username = username
         self.password = password
         self.totp_secret = totp_secret
+        self.debug = debug
         # Secret-free diagnostic stage for Home Assistant entities/logs.
         self.auth_stage = "idle"
         self.auth_challenge = "unknown"
         # Kept only in memory between the credential and OTP form steps.
         self._pending_otp: dict | None = None
+
+    def _trace(self, event: str, **details: object) -> None:
+        """Write only safe Amazon authentication progress details."""
+        if self.debug:
+            LOGGER.warning("Amazon debug: %s %s", event, details)
 
     @staticmethod
     def _headers(
@@ -224,6 +234,7 @@ class AmazonAuth:
             }
         )
         self.auth_stage = "otp_submitted"
+        self._trace("otp_submitted")
         html, _ = await self._post_form(
             http, pending["url"], form, pending["base"], pending["cookies"]
         )
@@ -241,6 +252,7 @@ class AmazonAuth:
         self._pending_otp = None
         self.session = AmazonSession(cookies)
         self.auth_stage = "session_created"
+        self._trace("session_created")
         return self.session
 
     def pending_otp_data(self) -> dict | None:
@@ -266,12 +278,15 @@ class AmazonAuth:
     ) -> AmazonSession:
         if self.session.cookies:
             self.auth_stage = "session_reused"
+            self._trace("session_reused")
             return self.session
         if not self.username or not self.password:
             self.auth_stage = "credentials_missing"
+            self._trace("credentials_missing")
             raise ProviderAuthError("Amazon authentication required")
 
         self.auth_stage = "login_started"
+        self._trace("login_started", store=store)
 
         base = _amazon_base_url(store)
         return_to = f"{base}/gp/css/order-history?ie=UTF8&ref_=nav_orders_first"
@@ -311,12 +326,14 @@ class AmazonAuth:
                 response.raise_for_status()
                 html = await response.text()
                 self.auth_stage = "sign_in_page_received"
+                self._trace("sign_in_page_received")
                 action, form = self._form(html, sign_in)
 
             # Amazon sometimes asks the mobile app/browser to acknowledge an
             # untrusted-app warning before showing the actual sign-in form.
             if "untrusted-app-sign-in-continue-button-announce" in html:
                 self.auth_stage = "security_checkpoint"
+                self._trace("security_checkpoint")
                 form.pop("sessionChallengeAck", None)
                 form.pop("ue_back", None)
                 form.pop("undefined", None)
@@ -340,6 +357,7 @@ class AmazonAuth:
                     form.pop(key, None)
                 form["email"] = self.username
                 self.auth_stage = "email_submitted"
+                self._trace("email_submitted")
                 html, response_url = await self._post_form(
                     http, action, form, base
                 )
@@ -362,6 +380,7 @@ class AmazonAuth:
             form["rememberMe"] = "true"
             form["password"] = self.password
             self.auth_stage = "credentials_submitted"
+            self._trace("credentials_submitted")
             html, response_url = await self._post_form(
                 http, action, form, base
             )
@@ -376,6 +395,7 @@ class AmazonAuth:
 
             if state == "otp_required":
                 self.auth_stage = "otp_requested"
+                self._trace("otp_requested", challenge=self.auth_challenge, has_totp=bool(self.totp_secret))
                 verify_form, verify_url = self._prepare_otp_form(html, response_url)
                 self._pending_otp = {
                     "base": base,
