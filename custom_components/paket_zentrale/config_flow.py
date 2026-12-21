@@ -17,6 +17,7 @@ from .const import (
     CONF_AMAZON_STORES,
     CONF_AMAZON_TOTP_SECRET,
     CONF_AMAZON_OTP,
+    CONF_AMAZON_OTP_NOT_RECEIVED,
     CONF_DHL_CLIENT_ID,
     CONF_DHL_CLIENT_SECRET,
     CONF_DHL_CODE_VERIFIER,
@@ -315,7 +316,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {
                     vol.Optional(CONF_AMAZON_OTP, default=""): vol.All(
                         str, vol.Length(max=32)
-                    )
+                    ),
+                    vol.Optional(
+                        CONF_AMAZON_OTP_NOT_RECEIVED, default=False
+                    ): bool,
                 }
             ),
             errors=errors or {},
@@ -356,6 +360,13 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Continue the pending Amazon login with the received one-time password."""
         if user_input is None:
             return self._show_amazon_otp_form()
+        if user_input.get(CONF_AMAZON_OTP_NOT_RECEIVED):
+            if hasattr(self, "_reauth_entry"):
+                return self._show_amazon_reauth_form(
+                    errors={"base": "amazon_otp_not_received"}
+                )
+            return await self.async_step_amazon_2fa_confirm()
+
         otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
         if not otp:
             return self._show_amazon_otp_form(
