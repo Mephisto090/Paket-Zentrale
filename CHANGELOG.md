@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.35] - 2026-12-21
+
+### Fixed
+- Detect Amazon `auth-workflow` redirects as expired authentication instead of treating the order page as an empty successful result.
+- Make Home Assistant request Amazon re-authentication when the saved session is no longer accepted.
+
 ## [0.1.34] - 2026-12-21
 
 ### Fixed
