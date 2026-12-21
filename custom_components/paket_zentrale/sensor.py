@@ -13,10 +13,13 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
+    ACTIVE_STATUSES,
     ATTR_ACCOUNT,
     ATTR_DESCRIPTION,
+    ATTR_DELIVERY_WINDOW,
     ATTR_ESTIMATED_DELIVERY,
     ATTR_HISTORY,
+    ATTR_LAST_SUCCESS,
     ATTR_LOCATION,
     ATTR_ORDER_NUMBER,
     ATTR_PICKUP_LOCATION,
@@ -26,10 +29,11 @@ from .const import (
     ATTR_STATUS_TEXT,
     ATTR_STATUS_TIME,
     ATTR_TRACKING_NUMBER,
-    ATTR_DELIVERY_WINDOW,
-    ATTR_LAST_SUCCESS,
     DOMAIN,
     NAME,
+    STATUS_DELIVERED,
+    STATUS_OUT_FOR_DELIVERY,
+    STATUS_PROBLEM,
 )
 from .coordinator import PaketZentraleCoordinator
 
@@ -38,16 +42,30 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
     coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities: list[SensorEntity] = [_SummarySensor(coordinator, entry)]
+
+    entities: list[SensorEntity] = [
+        _ActiveShipmentsSensor(coordinator, entry),
+        _CountSensor(coordinator, entry, "delivered_shipments", STATUS_DELIVERED),
+        _CountSensor(
+            coordinator,
+            entry,
+            "out_for_delivery_shipments",
+            STATUS_OUT_FOR_DELIVERY,
+        ),
+        _CountSensor(coordinator, entry, "problem_shipments", STATUS_PROBLEM),
+        _LastSyncSensor(coordinator, entry),
+        _ProviderErrorSensor(coordinator, entry),
+    ]
     known: set[str] = set()
 
     def add_new_entities() -> None:
         new_entities = []
         for parcel in coordinator.data or []:
-            if parcel.get("archived") or parcel["identity"] in known:
+            identity = parcel.get("identity")
+            if not identity or identity in known:
                 continue
-            known.add(parcel["identity"])
-            new_entities.append(_ParcelSensor(coordinator, entry, parcel))
+            known.add(identity)
+            new_entities.append(_ParcelSensor(coordinator, entry, identity))
         if new_entities:
             async_add_entities(new_entities)
 
@@ -59,7 +77,9 @@ async def async_setup_entry(
 class _Base(CoordinatorEntity[PaketZentraleCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, entry) -> None:
+    def __init__(
+        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+    ) -> None:
         super().__init__(coordinator)
         self._entry = entry
         self._attr_device_info = DeviceInfo(
@@ -69,14 +89,14 @@ class _Base(CoordinatorEntity[PaketZentraleCoordinator], SensorEntity):
         )
 
 
-class _SummarySensor(_Base):
+class _ActiveShipmentsSensor(_Base):
     _attr_translation_key = "active_shipments"
     _attr_icon = "mdi:package-variant-closed"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def unique_id(self) -> str:
-        return f"{self._entry.entry_id}_summary"
+        return f"{self._entry.entry_id}_active_shipments"
 
     @property
     def native_value(self) -> int:
@@ -84,32 +104,122 @@ class _SummarySensor(_Base):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        counts = Counter(parcel.get("status", "unknown") for parcel in self.coordinator.data or [])
-        return {"status_counts": dict(counts), ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time, "provider_error": self.coordinator.provider_error}
+        counts = Counter(
+            parcel.get("status", "unknown")
+            for parcel in self.coordinator.data or []
+        )
+        return {
+            "status_counts": dict(counts),
+            ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time,
+            "provider_error": self.coordinator.provider_error,
+        }
+
+
+class _CountSensor(_Base):
+    _attr_icon = "mdi:package-variant"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: PaketZentraleCoordinator,
+        entry: ConfigEntry,
+        translation_key: str,
+        status: str,
+    ) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_translation_key = translation_key
+        self._status = status
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_{self._status}_shipments"
+
+    @property
+    def native_value(self) -> int:
+        return sum(
+            1
+            for parcel in self.coordinator.registry.all()
+            if parcel.get("status") == self._status
+            and not parcel.get("archived", False)
+        )
+
+
+class _LastSyncSensor(_Base):
+    _attr_translation_key = "last_successful_sync"
+    _attr_icon = "mdi:sync-check"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_last_successful_sync"
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.last_update_success_time or "unknown"
+
+
+class _ProviderErrorSensor(_Base):
+    _attr_translation_key = "provider_error"
+    _attr_icon = "mdi:alert-circle-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_provider_error"
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.provider_error or "OK"
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success_time is not None
 
 
 class _ParcelSensor(_Base):
+    _attr_translation_key = "shipment"
     _attr_icon = "mdi:package-variant"
 
-    def __init__(self, coordinator, entry, parcel) -> None:
+    def __init__(
+        self,
+        coordinator: PaketZentraleCoordinator,
+        entry: ConfigEntry,
+        identity: str,
+    ) -> None:
         super().__init__(coordinator, entry)
-        self._identity = parcel["identity"]
+        self._identity = identity
 
     @property
     def _parcel(self) -> dict:
         return next(
-            (item for item in self.coordinator.data if item.get("identity") == self._identity),
+            (
+                item
+                for item in self.coordinator.data or []
+                if item.get("identity") == self._identity
+            ),
             {},
         )
 
     @property
     def unique_id(self) -> str:
-        return f"{self._entry.entry_id}_{self._identity.replace(':', '_').lower()}"
+        safe_identity = self._identity.replace(":", "_").lower()
+        return f"{self._entry.entry_id}_shipment_{safe_identity}"
 
     @property
     def name(self) -> str:
         parcel = self._parcel
-        return parcel.get("description") or parcel.get("tracking_number") or self._identity
+        return (
+            parcel.get("description")
+            or parcel.get("tracking_number")
+            or self._identity
+        )
+
+    @property
+    def available(self) -> bool:
+        parcel = self._parcel
+        return bool(parcel) and not parcel.get("archived", False) and (
+            parcel.get("status") in ACTIVE_STATUSES
+        )
 
     @property
     def native_value(self) -> str:
