@@ -73,6 +73,7 @@ class DHLClient:
                         info = shipment.get("sendungsinfo")
                         if isinstance(info, dict) and info.get("sendungsliste") == "ARCHIVIERT":
                             continue
+                        info = info if isinstance(info, dict) else {}
                         shipment_id = (
                             shipment.get("id")
                             or shipment.get("shipmentId")
