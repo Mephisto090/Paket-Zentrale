@@ -257,6 +257,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
                 session = await auth.async_ensure_session(http, store, otp=otp)
         except ProviderAuthError as err:
+            self._amazon_challenge = getattr(auth, "auth_challenge", "Amazon verification")
             message = str(err).casefold()
             if (
                 auth.auth_stage in {"otp_requested", "otp_rejected"}
@@ -291,6 +292,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors={"base": "amazon_login_failed"},
             )
         except ProviderUnavailable:
+            self._amazon_challenge = getattr(auth, "auth_challenge", "Amazon verification")
             if reauth:
                 return self._show_amazon_reauth_form(
                     errors={"base": "amazon_login_failed"}
@@ -325,6 +327,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors or {},
             description_placeholders={
                 "provider": PROVIDER_LABELS[self._provider],
+                "amazon_challenge": getattr(self, "_amazon_challenge", "Amazon verification"),
             },
         )
 
