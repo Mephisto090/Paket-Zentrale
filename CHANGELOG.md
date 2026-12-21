@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.25] - 2026-12-21
+
+### Fixed
+- Isolated DHL Config Flow helpers from the provider package.
+- Prevented unrelated provider imports from breaking DHL account setup.
+- Fixed the DHL credentials dialog returning “Unknown error occurred”.
+
+
 ## [0.1.24] - 2026-12-21
 
 ### Fixed
