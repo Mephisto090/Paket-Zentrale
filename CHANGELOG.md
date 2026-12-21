@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.24] - 2026-12-21
+
+### Fixed
+- Decoupled Config Flow registration from provider imports.
+- Prevented provider import failures from making “Add entry” unavailable.
+- Loaded the coordinator lazily during entry setup.
+
+
 ## [0.1.23] - 2026-12-21
 
 ### Added
