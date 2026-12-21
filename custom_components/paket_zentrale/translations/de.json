@@ -18,7 +18,7 @@
       },
       "credentials": {
         "title": "{provider}-Konto",
-        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. {provider_description}",
+        "description": "Passwörter, Tokens und OTPs werden niemals geloggt. {provider_description} Wenn Amazon einen Einmalcode verlangt und ein Authentifikator-Schlüssel hinterlegt ist, wird der aktuelle Code lokal erzeugt.",
         "data": {
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",
@@ -28,7 +28,8 @@
           "dhl_client_secret": "DHL-OAuth-Client-Secret",
           "dhl_code_verifier": "DHL-PKCE-Code-Verifier",
           "dhl_letters": "Briefsendungen abrufen",
-          "amazon_stores": "Amazon-Shops (kommagetrennt)"
+          "amazon_stores": "Amazon-Shops (kommagetrennt)",
+          "amazon_totp_secret": "Amazon-Authentifikator-Schlüssel (Base32, optional)"
         }
       },
       "reauth_confirm": {
@@ -39,7 +40,8 @@
           "username": "Benutzername oder E-Mail",
           "password": "Passwort",
           "amazon_stores": "Amazon-Shops (kommagetrennt)",
-          "token": "Neue Sitzung als JSON"
+          "token": "Neue Sitzung als JSON",
+          "amazon_totp_secret": "Amazon-Authentifikator-Schlüssel (Base32, optional)"
         }
       },
       "dhl_browser": {
