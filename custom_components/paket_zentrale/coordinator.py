@@ -51,6 +51,9 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         self.provider_error: str | None = None
         self.authentication_required = False
         self.provider_auth_stage = "idle"
+        self.debug_logging = bool(
+            entry.options.get(CONF_DEBUG_LOGGING, False)
+        )
         self.last_update_success_time: str | None = None
         self.provider_status_counts: dict[str, int] = {}
         self.registry_status_counts: dict[str, int] = {}
@@ -80,29 +83,61 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             config_entry=entry,
         )
 
+    def _debug(self, event: str, **details: object) -> None:
+        """Write safe coordinator progress details when debug is enabled."""
+        if self.debug_logging:
+            LOGGER.warning(
+                "Paket-Zentrale debug: provider=%s event=%s details=%s",
+                self.provider_name,
+                event,
+                details,
+            )
+
     async def _async_update_data(self) -> list[dict]:
         await self.registry.async_load()
+        self._debug("update_started")
         try:
             timeout = self.provider.timeout()
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
                 parcels = await self.provider.async_fetch(session)
+                self._debug("provider_fetch_finished", count=len(parcels))
         except ProviderAuthError as err:
             self._capture_provider_auth_stage()
             self.authentication_required = True
             self._persist_provider_session()
+            self._debug(
+                "authentication_failed",
+                stage=self.provider_auth_stage,
+                exception=type(err).__name__,
+            )
             raise ConfigEntryAuthFailed(str(err)) from err
         except ProviderUnavailable as err:
             self._capture_provider_auth_stage()
             self._persist_provider_session()
             self.provider_error = str(err)
+            self._debug(
+                "provider_unavailable",
+                stage=self.provider_auth_stage,
+                exception=type(err).__name__,
+            )
             return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
             self._capture_provider_auth_stage()
             self._persist_provider_session()
+            self._debug(
+                "network_failed",
+                stage=self.provider_auth_stage,
+                exception=type(err).__name__,
+            )
             raise UpdateFailed("Provider is currently unavailable") from err
         except ProviderError as err:
             self._capture_provider_auth_stage()
             self._persist_provider_session()
+            self._debug(
+                "provider_failed",
+                stage=self.provider_auth_stage,
+                exception=type(err).__name__,
+            )
             raise UpdateFailed(str(err)) from err
 
         self._capture_provider_auth_stage()
@@ -120,6 +155,12 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         )
         self.registry_active_count = len(self.registry.active())
         self.registry_visible_count = len(self.registry.visible())
+        self._debug(
+            "update_finished",
+            provider_count=len(parcels),
+            visible_count=self.registry_visible_count,
+            active_count=self.registry_active_count,
+        )
 
         # The overview is intentionally a unified, non-archived register. The
         # previous implementation returned only registry.active(), which made
