@@ -106,6 +106,8 @@ class AmazonAuth:
         self.username = username
         self.password = password
         self.totp_secret = totp_secret
+        # Secret-free diagnostic stage for Home Assistant entities/logs.
+        self.auth_stage = "idle"
 
     @staticmethod
     def _headers(
@@ -168,9 +170,13 @@ class AmazonAuth:
         otp: str | None = None,
     ) -> AmazonSession:
         if self.session.cookies:
+            self.auth_stage = "session_reused"
             return self.session
         if not self.username or not self.password:
+            self.auth_stage = "credentials_missing"
             raise ProviderAuthError("Amazon authentication required")
+
+        self.auth_stage = "login_started"
 
         base = _amazon_base_url(store)
         return_to = f"{base}/gp/css/order-history?ie=UTF8&ref_=nav_orders_first"
@@ -209,11 +215,13 @@ class AmazonAuth:
             ) as response:
                 response.raise_for_status()
                 html = await response.text()
+                self.auth_stage = "sign_in_page_received"
                 action, form = self._form(html, sign_in)
 
             # Amazon sometimes asks the mobile app/browser to acknowledge an
             # untrusted-app warning before showing the actual sign-in form.
             if "untrusted-app-sign-in-continue-button-announce" in html:
+                self.auth_stage = "security_checkpoint"
                 form.pop("sessionChallengeAck", None)
                 form.pop("ue_back", None)
                 form.pop("undefined", None)
@@ -236,6 +244,7 @@ class AmazonAuth:
                 ):
                     form.pop(key, None)
                 form["email"] = self.username
+                self.auth_stage = "email_submitted"
                 html, response_url = await self._post_form(
                     http, action, form, base
                 )
@@ -257,17 +266,20 @@ class AmazonAuth:
             form["email"] = self.username
             form["rememberMe"] = "true"
             form["password"] = self.password
+            self.auth_stage = "credentials_submitted"
             html, response_url = await self._post_form(
                 http, action, form, base
             )
 
             state = detect_auth_state(html)
             if state == "captcha":
+                self.auth_stage = "captcha_required"
                 raise ProviderUnavailable(
                     "Amazon CAPTCHA detected; manual sign-in required"
                 )
 
             if state == "otp_required":
+                self.auth_stage = "otp_requested"
                 if not otp and self.totp_secret:
                     try:
                         otp = generate_totp(self.totp_secret)
@@ -303,18 +315,22 @@ class AmazonAuth:
                         "rememberDevice": "true",
                     }
                 )
+                self.auth_stage = "otp_submitted"
                 html, _ = await self._post_form(
                     http, verify_url, verify_form, base
                 )
                 state = detect_auth_state(html)
                 if state == "captcha":
+                    self.auth_stage = "captcha_required"
                     raise ProviderUnavailable(
                         "Amazon CAPTCHA detected; manual sign-in required"
                     )
                 if state in {"otp_required", "login_required"}:
+                    self.auth_stage = "otp_rejected"
                     raise ProviderAuthError("Amazon OTP was not accepted")
 
             if state == "login_required":
+                self.auth_stage = "login_rejected"
                 raise ProviderAuthError("Amazon sign-in was not accepted")
 
             cookies = {}
@@ -325,10 +341,12 @@ class AmazonAuth:
                 raise ProviderAuthError("Amazon sign-in returned no session")
 
             self.session = AmazonSession(cookies)
+            self.auth_stage = "session_created"
             return self.session
         except (ProviderAuthError, ProviderUnavailable):
             raise
         except ClientResponseError as err:
+            self.auth_stage = "provider_unavailable"
             status = f" HTTP {err.status}" if err.status else ""
             raise ProviderUnavailable(
                 f"Amazon sign-in is currently unavailable{status}"
