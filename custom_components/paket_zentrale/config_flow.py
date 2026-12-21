@@ -17,6 +17,7 @@ from .const import (
     CONF_DHL_LETTERS,
     CONF_DHL_LOGIN_CODE,
     CONF_DHL_ACCOUNT_TYPE,
+    CONF_DEBUG_LOGGING,
     DHL_ACCOUNT_BUSINESS,
     DHL_ACCOUNT_PRIVATE,
     DHL_PRIVATE_CLIENT_ID,
@@ -270,6 +271,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             options={
                 "poll_interval": DEFAULT_POLL_INTERVAL,
                 "archive_days": DEFAULT_ARCHIVE_DAYS,
+                CONF_DEBUG_LOGGING: False,
             },
         )
 
@@ -367,6 +369,10 @@ class PaketZentraleOptionsFlow(config_entries.OptionsFlow):
                         "archive_days",
                         default=self.config_entry.options.get("archive_days", DEFAULT_ARCHIVE_DAYS),
                     ): vol.All(vol.Coerce(int), vol.Range(min=0, max=3650)),
+                    vol.Required(
+                        CONF_DEBUG_LOGGING,
+                        default=self.config_entry.options.get(CONF_DEBUG_LOGGING, False),
+                    ): bool,
                 }
             ),
         )
