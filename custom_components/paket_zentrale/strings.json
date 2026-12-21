@@ -37,11 +37,11 @@
         "description": "{reauth_description}",
         "data": {
           "dhl_login_code": "New DHL browser code",
-          "username": "Username or e-mail",
-          "password": "Password",
-          "amazon_stores": "Amazon stores (comma-separated)",
-          "token": "New session as JSON",
-          "amazon_totp_secret": "Amazon authenticator secret (Base32, optional)"
+          "username": "Username or e-mail (leave empty to keep saved value)",
+          "password": "Password (leave empty to keep saved value)",
+          "amazon_stores": "Amazon stores (leave empty to keep saved value)",
+          "token": "New session as JSON (optional)",
+          "amazon_totp_secret": "New Amazon authenticator secret (leave empty to keep current)"
         }
       },
       "dhl_browser": {
