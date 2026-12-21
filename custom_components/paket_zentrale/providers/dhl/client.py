@@ -76,8 +76,9 @@ class DHLClient:
                         if not isinstance(shipment, dict):
                             continue
                         info = shipment.get("sendungsinfo")
-                        if isinstance(info, dict) and info.get("sendungsliste") == "ARCHIVIERT":
-                            continue
+                        # Keep archived entries in the detail request. DHL's
+                        # archive is the authoritative source for shipments
+                        # whose live tracking details have disappeared.
                         info = info if isinstance(info, dict) else {}
                         shipment_id = (
                             shipment.get("id")
