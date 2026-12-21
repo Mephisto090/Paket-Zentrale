@@ -171,10 +171,6 @@ class _ProviderErrorSensor(_Base):
     def native_value(self) -> str:
         return self.coordinator.provider_error or "OK"
 
-    @property
-    def available(self) -> bool:
-        return self.coordinator.last_update_success_time is not None
-
 
 class _ParcelSensor(_Base):
     _attr_translation_key = "shipment"
