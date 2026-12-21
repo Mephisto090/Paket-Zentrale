@@ -76,7 +76,8 @@
         "title": "Paket-Zentrale Optionen",
         "data": {
           "poll_interval": "Abrufintervall in Minuten",
-          "archive_days": "Archivierung nach Tagen"
+          "archive_days": "Archivierung nach Tagen",
+          "debug_logging": "Sicheres Anbieter-Debuglogging aktivieren"
         }
       }
     }
