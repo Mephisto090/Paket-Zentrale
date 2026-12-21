@@ -26,12 +26,17 @@ class DHLProvider(ProviderClient):
 
     async def async_fetch(self, session: ClientSession) -> list:
         self.auth = DHLAuth(self._session(), self.config)
-        client = DHLClient(
+        self.client = DHLClient(
             self.auth,
             self.config.get(CONF_ACCOUNT_NAME),
             bool(self.config.get(CONF_DHL_LETTERS, True)),
         )
-        return await client.async_fetch(session)
+        return await self.client.async_fetch(session)
+
+    @property
+    def last_response_shape(self) -> dict:
+        """Expose only redacted DHL response structure for diagnostics."""
+        return getattr(getattr(self, "client", None), "last_response_shape", {})
 
     @property
     def session_data(self) -> dict:
