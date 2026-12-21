@@ -79,7 +79,7 @@ def parse_orders(html: str, store: str, account: str | None = None) -> list[Parc
                 provider="amazon",
                 provider_id=f"{store}:{order_id}",
                 tracking_number=tracking,
-                order_number=order_id if order_id.startswith("20") else None,
+                order_number=order_id,
                 description=description,
                 status=status,
                 status_text=status_de,
@@ -95,6 +95,12 @@ def detect_auth_state(html: str) -> str | None:
         return "captcha"
     if any(x in value for x in ("verification-code", "bestätigungscode", "transactionapproval", "one-time password")):
         return "otp_required"
-    if "amazon anmelden" in value or "/ap/signin" in value:
+    if "amazon anmelden" in value:
+        return "login_required"
+    if "/ap/signin" in value and re.search(
+        r"<(?:form|input)[^>]*(?:password|sign-in|signin)",
+        value,
+        re.I,
+    ):
         return "login_required"
     return None
