@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.27] - 2026-12-21
+
+### Fixed
+- Fixed the Amazon authentication regex syntax error that prevented all providers from loading.
+- Fixed DHL shipment parsing when `sendungsinfo` is missing.
+- Added the Amazon OTP confirmation step for authenticator setup.
+
 ## Unreleased
 
 ### Added
