@@ -2,17 +2,14 @@
 
 ## [0.1.27] - 2026-12-21
 
+### Added
+- Added Amazon OTP confirmation during authenticator setup.
+- Added optional local Amazon TOTP generation from a user-provided Base32 authenticator secret.
+- Added optional safe DHL debug logging with response-shape and count-only diagnostics.
+
 ### Fixed
 - Fixed the Amazon authentication regex syntax error that prevented all providers from loading.
 - Fixed DHL shipment parsing when `sendungsinfo` is missing.
-- Added the Amazon OTP confirmation step for authenticator setup.
-
-## Unreleased
-
-### Added
-- Added optional safe DHL debug logging with response-shape and count-only diagnostics.
-### Added
-- Added optional local Amazon TOTP generation from a user-provided Base32 authenticator secret.
 - Kept the Amazon TOTP secret out of logs and diagnostics.
 
 ## [0.1.26] - 2026-12-21
