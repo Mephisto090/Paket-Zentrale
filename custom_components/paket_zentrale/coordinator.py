@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ARCHIVE_DAYS,
+    CONF_AMAZON_OTP,
     CONF_DHL_LOGIN_CODE,
     CONF_DEBUG_LOGGING,
     CONF_PASSWORD,
@@ -54,6 +55,11 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         self.registry_active_count = 0
         self.registry_visible_count = 0
         provider_config = dict(entry.data)
+        one_time_amazon_otp = provider_config.get(CONF_AMAZON_OTP)
+        if one_time_amazon_otp:
+            persisted_data = dict(entry.data)
+            persisted_data.pop(CONF_AMAZON_OTP, None)
+            hass.config_entries.async_update_entry(entry, data=persisted_data)
         provider_config[CONF_DEBUG_LOGGING] = bool(
             entry.options.get(CONF_DEBUG_LOGGING, False)
         )
@@ -122,6 +128,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         if not session_data:
             return
         data = dict(self.entry.data)
+        data.pop(CONF_AMAZON_OTP, None)
         data[CONF_TOKEN] = json.dumps(session_data)
         if self.provider_name == "dhl":
             data.pop(CONF_DHL_LOGIN_CODE, None)
