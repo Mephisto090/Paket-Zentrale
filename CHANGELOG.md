@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.37] - 2026-12-21
+
+### Fixed
+- Prefer the DHL refresh token over a stale one-time `dhllogin://` browser code during updates.
+- Keep DHL shipments active when an archive entry has no real delivery history.
+- Repair DHL records that were previously marked delivered by the old archive heuristic when DHL reports them active again.
+- Include the Amazon e-mail address in the password submission for current regional login forms.
+- Retry Amazon authentication after an expired persisted session and preserve saved credentials and TOTP settings.
+
 ## [0.1.36] - 2026-12-21
 
 ### Fixed
