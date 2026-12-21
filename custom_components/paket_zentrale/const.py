@@ -4,7 +4,7 @@ from typing import Final
 
 DOMAIN: Final = "paket_zentrale"
 NAME: Final = "Paket-Zentrale"
-PLATFORMS: Final = ["sensor"]
+PLATFORMS: Final = ["sensor", "binary_sensor"]
 
 CONF_PROVIDER: Final = "provider"
 CONF_USERNAME: Final = "username"
