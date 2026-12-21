@@ -6,7 +6,6 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
 
 from .const import CONF_PASSWORD, CONF_TOKEN, DOMAIN
 
@@ -31,6 +30,18 @@ async def async_get_config_entry_diagnostics(
             if coordinator and coordinator.last_exception
             else None,
             "parcel_count": len(coordinator.data or []) if coordinator else 0,
+            "provider_status_counts": getattr(
+                coordinator, "provider_status_counts", {}
+            ) if coordinator else {},
+            "registry_status_counts": getattr(
+                coordinator, "registry_status_counts", {}
+            ) if coordinator else {},
+            "registry_active_count": getattr(
+                coordinator, "registry_active_count", 0
+            ) if coordinator else 0,
+            "registry_visible_count": getattr(
+                coordinator, "registry_visible_count", 0
+            ) if coordinator else 0,
             "provider_response_shape": getattr(
                 getattr(coordinator, "provider", None), "last_response_shape", {}
             ) if coordinator else {},
