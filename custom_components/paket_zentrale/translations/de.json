@@ -61,9 +61,10 @@
       },
       "amazon_otp": {
         "title": "Amazon-Einmalkennwort",
-        "description": "Gib das von Amazon per SMS oder über deine konfigurierte Sicherheitsmethode erhaltene Einmalkennwort ein. Es wird nur für diese Anmeldung verwendet und nicht gespeichert.",
+        "description": "Amazon fordert für diesen Login ein Einmalkennwort an. Wenn kein Code angekommen ist, wähle unten die Option zum erneuten Starten der Anmeldung. Der Code wird nur für diese Anmeldung verwendet und nicht gespeichert.",
         "data": {
-          "amazon_otp": "Amazon-Einmalkennwort"
+          "amazon_otp": "Amazon-Einmalkennwort",
+          "amazon_otp_not_received": "Kein Code erhalten – Anmeldung erneut starten"
         }
       },
       "amazon_2fa_confirm": {
@@ -82,6 +83,7 @@
       "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt.",
       "invalid_amazon_totp_secret": "Der Amazon-Authentifikator-Schlüssel ist ungültig.",
       "amazon_otp_required": "Amazon hat ein Einmalkennwort gesendet. Gib den neuesten Code ein, um die Anmeldung fortzusetzen.",
+      "amazon_otp_not_received": "Amazon hat keinen Code zugestellt. Starte die Anmeldung erneut, um einen neuen Code anzufordern.",
       "amazon_otp_missing": "Gib das Amazon-Einmalkennwort ein. Ohne diesen Code kann die Anmeldung nicht abgeschlossen werden.",
       "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut."
     }
