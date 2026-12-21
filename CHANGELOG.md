@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.33] - 2026-12-21
+
+### Added
+- Added an explicit minutes unit and clearer labels for the polling interval control.
+- Added DHL archive reconciliation for shipments whose live tracking details are no longer available.
+
+### Changed
+- Archived DHL shipments are now included in the detail request instead of being discarded before parsing.
+- Archived DHL entries without a newer return status are treated as delivered and removed from active shipments.
+
+### Fixed
+- Fixed Amazon re-authentication so an expired session token is removed before signing in again.
+- Preserved saved Amazon username, password, marketplace, and authenticator secret when re-authentication fields are left empty.
+- A saved Amazon 2FA secret is replaced only when a new secret is explicitly entered.
+
 ## [0.1.32] - 2026-12-21
 
 ### Added
