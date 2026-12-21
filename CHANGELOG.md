@@ -15,6 +15,9 @@
 - Track authentication failures explicitly for connection status and diagnostics.
 - Provide English entity names with German translations.
 - Allow the first Amazon login attempt without an OTP value; request the code only after Amazon sends it.
+- Add an explicit Amazon 2FA confirmation step before starting the login.
+- Use the same OTP form for initial setup and reauthentication after Amazon requests a one-time password.
+- Keep saved Amazon credentials and authenticator settings unless the user enters replacement values.
 
 ## [0.1.40] - 2026-12-21
 
