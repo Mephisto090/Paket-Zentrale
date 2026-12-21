@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Added optional local Amazon TOTP generation from a user-provided Base32 authenticator secret.
+- Kept the Amazon TOTP secret out of logs and diagnostics.
+
 ## [0.1.26] - 2026-12-21
 
 ### Fixed
