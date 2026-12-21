@@ -4,6 +4,9 @@
 
 ### Fixed
 - Keep DHL shipments visible when the provider status is not yet normalized.
+- Parse DHL status text from nested shipment details and status history.
+- Normalize DHL transit, sorting-center, delivery, return, and problem statuses.
+- Preserve DHL event timestamps, locations, and status history from nested responses.
 - Fixed the DHL reauthentication dialog so the generated login URL is inserted directly.
 - Fixed literal `\\n` text appearing in the DHL login instructions.
 - Synchronized the integration manifest version with v0.1.29.
