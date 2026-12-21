@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.47] - 2026-12-21
+
+### Added
+
+- Add detailed Amazon authentication and order-fetch debug tracing.
+- Add redacted HTML snapshots for Amazon responses when safe debug logging is enabled.
+- Log request paths, query parameter names, HTTP statuses, response sizes, form structure, authentication stages, OTP transitions, session creation, parser counts, and failure phases.
+
+### Security
+
+- Mask passwords, e-mail addresses, OTPs, tokens, cookies, session values, CSRF values, and other sensitive form fields with `********`.
+- Redact order and tracking numbers from HTML traces.
+- Remove JavaScript and CSS from HTML snapshots.
+- Truncate redacted HTML snapshots at 30,000 characters.
+- Never log unredacted HTML, raw credentials, cookies, tokens, OTPs, or response query values.
+
+
 ## [0.1.46] - 2026-12-21
 
 ### Added
