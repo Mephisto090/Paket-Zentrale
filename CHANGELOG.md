@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.26] - 2026-12-21
+
+### Fixed
+- Show provider-specific authentication instructions.
+- Remove Amazon instructions from the DHL credentials dialog.
+- Use provider-specific reauthentication text for DHL and Amazon.
+
 ## [0.1.25] - 2026-12-21
 
 ### Fixed
