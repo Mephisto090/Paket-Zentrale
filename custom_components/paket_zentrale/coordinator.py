@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import timedelta
 import json
 import logging
@@ -48,6 +49,10 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         provider_class = PROVIDER_CLASSES[self.provider_name]
         self.provider_error: str | None = None
         self.last_update_success_time: str | None = None
+        self.provider_status_counts: dict[str, int] = {}
+        self.registry_status_counts: dict[str, int] = {}
+        self.registry_active_count = 0
+        self.registry_visible_count = 0
         provider_config = dict(entry.data)
         provider_config[CONF_DEBUG_LOGGING] = bool(
             entry.options.get(CONF_DEBUG_LOGGING, False)
@@ -79,7 +84,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         except ProviderUnavailable as err:
             self._persist_provider_session()
             self.provider_error = str(err)
-            return self.registry.active()
+            return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
             self._persist_provider_session()
             raise UpdateFailed("Provider is currently unavailable") from err
@@ -90,10 +95,23 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         self._persist_provider_session()
         self.provider_error = None
         self.last_update_success_time = dt_util.utcnow().isoformat()
+        self.provider_status_counts = dict(Counter(parcel.status for parcel in parcels))
         self.registry.merge(parcels)
         self.registry.archive_due()
         await self.registry.async_save()
-        return self.registry.active()
+
+        self.registry_status_counts = dict(
+            Counter(parcel.get("status", "unknown") for parcel in self.registry.all())
+        )
+        self.registry_active_count = len(self.registry.active())
+        self.registry_visible_count = len(self.registry.visible())
+
+        # The overview is intentionally a unified, non-archived register. The
+        # previous implementation returned only registry.active(), which made
+        # the entity show zero even though DHL had returned and parsed shipments
+        # successfully. Status-specific count sensors still expose active,
+        # delivered, problem, and out-for-delivery totals separately.
+        return self.registry.visible()
 
     def _persist_provider_session(self) -> None:
         """Persist rotated provider tokens even when a later fetch step fails."""
