@@ -155,9 +155,22 @@ def normalize_status(text: str | None) -> tuple[str, str]:
         return STATUS_RETURNING, "Returning"
     if any(word in normalized for word in ("problem", "fehlgeleitet", "nicht zugestellt", "verzögert")):
         return STATUS_PROBLEM, "Problem"
-    if any(word in normalized for word in ("unterwegs", "transport", "transit", "bearbeitung")):
+    if any(
+        word in normalized
+        for word in (
+            "unterwegs",
+            "transport",
+            "transit",
+            "bearbeitung",
+            "sortierung",
+            "briefzentrum",
+            "verteilzentrum",
+            "ankunft",
+            "abgang",
+        )
+    ):
         return STATUS_IN_TRANSIT, "In transit"
-    if any(word in normalized for word in ("angekündigt", "vorbereitet", "elektronisch")):
+    if any(word in normalized for word in ("angekündigt", "vorbereitet", "elektronisch", "auftragsdaten")):
         return STATUS_PREPARING, "Preparing"
     return STATUS_UNKNOWN, text or "Unknown"
 
