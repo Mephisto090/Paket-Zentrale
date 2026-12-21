@@ -18,7 +18,7 @@
       },
       "credentials": {
         "title": "{provider} account",
-        "description": "Passwords, tokens, and OTPs are never logged. {provider_description}",
+        "description": "Passwords, tokens, and OTPs are never logged. {provider_description} If Amazon asks for a one-time code and an authenticator secret is configured, the current code is generated locally.",
         "data": {
           "username": "Username or e-mail",
           "password": "Password",
@@ -28,7 +28,8 @@
           "dhl_client_secret": "DHL OAuth client secret",
           "dhl_code_verifier": "DHL PKCE code verifier",
           "dhl_letters": "Fetch letter notifications",
-          "amazon_stores": "Amazon stores (comma-separated)"
+          "amazon_stores": "Amazon stores (comma-separated)",
+          "amazon_totp_secret": "Amazon authenticator secret (Base32, optional)"
         }
       },
       "reauth_confirm": {
@@ -39,7 +40,8 @@
           "username": "Username or e-mail",
           "password": "Password",
           "amazon_stores": "Amazon stores (comma-separated)",
-          "token": "New session as JSON"
+          "token": "New session as JSON",
+          "amazon_totp_secret": "Amazon authenticator secret (Base32, optional)"
         }
       },
       "dhl_browser": {
