@@ -108,9 +108,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         if self._provider == "amazon":
             return (
-                "The Amazon session has expired. Enter your Amazon credentials "
-                "again and complete any SMS, e-mail, 2FA, or CAPTCHA confirmation. "
-                "A CAPTCHA must be solved manually."
+                "The Amazon session has expired. The saved username, password, "
+                "marketplace, and authenticator secret are kept automatically. "
+                "Leave the fields empty to reuse them. Complete any SMS, e-mail, "
+                "2FA, or CAPTCHA confirmation. A CAPTCHA must be solved manually."
             )
         return "The provider session has expired. Enter your credentials again."
 
