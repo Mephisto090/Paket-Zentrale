@@ -121,13 +121,19 @@ class DHLAuth:
     async def async_get_session(self, http: ClientSession) -> DHLSession:
         if self.session.valid():
             return self.session
+
+        # A dhllogin:// value is a short-lived, one-time authorization code.
+        # Once a session exists, always prefer its refresh token so a stale
+        # browser code cannot break every manual or scheduled update.
+        if self.session.refresh_token:
+            self.session = await self.async_refresh(http)
+            return self.session
+
         login_code = self.config.get("dhl_login_code")
         if login_code:
             self.session = await self.async_exchange_login_code(http, login_code)
             return self.session
-        if self.session.refresh_token:
-            self.session = await self.async_refresh(http)
-            return self.session
+
         raise ProviderAuthError(
             "DHL authentication required. Provide a dhllogin:// browser code "
             "or a valid session."
