@@ -7,8 +7,13 @@ logs. CAPTCHA remains a manual user action.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import re
+import struct
+import time
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin
@@ -23,6 +28,26 @@ _AMAZON_UA = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_7 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
 )
+
+
+
+def _generate_totp(secret: str) -> str:
+    """Generate the current RFC 6238 code without logging the secret."""
+    normalized = "".join(secret.split()).upper()
+    padding = "=" * (-len(normalized) % 8)
+    try:
+        key = base64.b32decode(normalized + padding, casefold=True)
+    except (ValueError, base64.binascii.Error) as err:
+        raise ProviderAuthError("Amazon authenticator secret is invalid") from err
+    counter = int(time.time()) // 30
+    digest = hmac.new(
+        key,
+        struct.pack(">Q", counter),
+        hashlib.sha1,
+    ).digest()
+    offset = digest[-1] & 0x0F
+    value = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return f"{value % 1_000_000:06d}"
 
 
 class _FormParser(HTMLParser):
@@ -86,10 +111,12 @@ class AmazonAuth:
         session: AmazonSession,
         username: str | None,
         password: str | None,
+        totp_secret: str | None = None,
     ) -> None:
         self.session = session
         self.username = username
         self.password = password
+        self.totp_secret = totp_secret
 
     @staticmethod
     def _headers(
@@ -249,6 +276,7 @@ class AmazonAuth:
                 )
 
             if state == "otp_required":
+                otp = otp or (_generate_totp(self.totp_secret) if self.totp_secret else None)
                 if not otp:
                     raise ProviderAuthError(
                         "Amazon OTP or 2SV code required; re-authentication needed"
