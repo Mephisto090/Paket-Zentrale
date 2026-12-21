@@ -29,8 +29,6 @@ from .const import (
     PROVIDERS,
     PROVIDER_LABELS,
 )
-from .providers.dhl.auth import build_authorization_url, create_pkce_pair
-
 
 class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up one provider account."""
@@ -146,6 +144,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors={"base": "dhl_client_id_required"},
                     description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
                 )
+            from .providers.dhl.auth import build_authorization_url, create_pkce_pair
+
             verifier = (
                 self._dhl_data.get(CONF_DHL_CODE_VERIFIER)
                 or (DHL_PRIVATE_CODE_VERIFIER if self._dhl_account_type == DHL_ACCOUNT_PRIVATE else create_pkce_pair()[0])
@@ -215,6 +215,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_DHL_ACCOUNT_TYPE, DHL_ACCOUNT_PRIVATE
         )
         if self._provider == "dhl":
+            from .providers.dhl.auth import build_authorization_url, create_pkce_pair
+
             client_id = self._reauth_entry.data.get(CONF_DHL_CLIENT_ID)
             if not client_id:
                 return self.async_abort(reason="reauth_failed")
