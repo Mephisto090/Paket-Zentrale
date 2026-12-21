@@ -65,6 +65,11 @@
         "data": {
           "amazon_otp": "Amazon-Einmalkennwort"
         }
+      },
+      "amazon_2fa_confirm": {
+        "title": "Amazon-2FA bestätigen",
+        "description": "Drücke OK, um die Amazon-Anmeldung zu starten. Amazon sendet anschließend bei Bedarf ein Einmalkennwort. Gib den Code nach dem Empfang im nächsten Schritt ein.",
+        "data": {}
       }
     },
     "abort": {
