@@ -212,7 +212,22 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             and not self._amazon_data.get(CONF_PASSWORD)
         ):
             return await self._async_create_entry(self._amazon_data)
-        return await self._async_amazon_login()
+        return await self.async_step_amazon_2fa_confirm()
+
+    async def async_step_amazon_2fa_confirm(self, user_input=None):
+        """Confirm that the user is ready for the Amazon 2FA/login step."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="amazon_2fa_confirm",
+                data_schema=vol.Schema({}),
+                description_placeholders={
+                    "provider": PROVIDER_LABELS[self._provider],
+                    "provider_description": self._provider_description(),
+                },
+            )
+        return await self._async_amazon_login(
+            reauth=hasattr(self, "_reauth_entry")
+        )
 
     async def _async_amazon_login(self, otp: str | None = None, reauth: bool = False):
         """Start Amazon login and continue with OTP only when Amazon requests it."""
