@@ -19,7 +19,8 @@ class AmazonProvider(ProviderClient):
         value = self.config.get(CONF_AMAZON_STORES, "amazon.de")
         stores = [item.strip().lower() for item in str(value).split(",") if item.strip()]
         allowed = {"amazon.de", "amazon.at", "amazon.fr", "amazon.it", "amazon.es", "amazon.nl", "amazon.pl", "amazon.se", "amazon.com.be"}
-        return [store for store in stores if store in allowed] or ["amazon.de"]
+        selected = [store for store in stores if store in allowed]
+        return [f"www.{store}" for store in (selected or ["amazon.de"])]
 
     def _session(self) -> AmazonSession:
         token = self.config.get(CONF_TOKEN)
