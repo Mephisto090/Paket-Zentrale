@@ -29,6 +29,48 @@ def _value(data: dict[str, Any], *paths: tuple[str, ...]) -> Any:
             return current
     return None
 
+def _find_status_text(*containers: Any) -> str | None:
+    """Find a human-readable DHL status in nested shipment data."""
+    direct_keys = (
+        "status", "statusText", "statusbeschreibung", "statusDescription",
+        "kurzStatus", "langStatus", "sendungsstatus", "shipmentStatus",
+    )
+    event_keys = ("description", "text", "ereignis", "eventText", "statusText")
+    seen: set[int] = set()
+
+    def walk(node: Any, depth: int = 0) -> str | None:
+        if depth > 8:
+            return None
+        if isinstance(node, dict):
+            marker = id(node)
+            if marker in seen:
+                return None
+            seen.add(marker)
+            for key in direct_keys:
+                value = node.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+            for key in event_keys:
+                value = node.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+            for value in node.values():
+                found = walk(value, depth + 1)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for value in node:
+                found = walk(value, depth + 1)
+                if found:
+                    return found
+        return None
+
+    for container in containers:
+        found = walk(container)
+        if found:
+            return found
+    return None
+
 
 def _shipment_entries(payload: Any) -> list[dict[str, Any]]:
     """Find DHL shipment objects in all known response wrappers."""
@@ -99,9 +141,15 @@ def _date(value: Any) -> datetime | None:
 
 def normalize_status(text: str | None) -> tuple[str, str]:
     normalized = (text or "").casefold()
-    if any(word in normalized for word in ("zugestellt", "delivered")):
+    if any(
+        word in normalized
+        for word in ("zugestellt", "zustellung erfolgreich", "delivery successful", "delivered")
+    ):
         return STATUS_DELIVERED, "Delivered"
-    if any(word in normalized for word in ("zustellung", "out for delivery", "wird heute zugestellt")):
+    if any(
+        word in normalized
+        for word in ("zustellung", "out for delivery", "wird heute zugestellt")
+    ):
         return STATUS_OUT_FOR_DELIVERY, "Out for delivery"
     if any(word in normalized for word in ("retoure", "rücksend", "return")):
         return STATUS_RETURNING, "Returning"
@@ -115,43 +163,70 @@ def normalize_status(text: str | None) -> tuple[str, str]:
 
 
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
-    nested = data.get("sendungsinfo")
-    nested = nested if isinstance(nested, dict) else {}
-    raw_events = (
-        data.get("events")
-        or data.get("sendungsverlauf")
-        or data.get("statusHistory")
-        or nested.get("events")
-        or nested.get("sendungsverlauf")
-        or nested.get("statusHistory")
-        or []
-    )
-    if not isinstance(raw_events, list):
-        return []
+    """Read DHL events from nested sendungsverlauf structures."""
+    candidates: list[dict[str, Any]] = []
+    seen_nodes: set[int] = set()
+    seen_events: set[int] = set()
+    event_keys = {"events", "sendungsverlauf", "statushistory", "trackingevents", "history"}
+
+    def collect(node: Any, depth: int = 0) -> None:
+        if depth > 8 or not isinstance(node, (dict, list)):
+            return
+        marker = id(node)
+        if marker in seen_nodes:
+            return
+        seen_nodes.add(marker)
+        if isinstance(node, dict):
+            for key, value in node.items():
+                key_name = str(key).casefold()
+                if key_name in event_keys:
+                    values = value if isinstance(value, list) else [value]
+                    for item in values:
+                        if isinstance(item, dict) and id(item) not in seen_events:
+                            seen_events.add(id(item))
+                            candidates.append(item)
+                collect(value, depth + 1)
+        else:
+            for value in node:
+                collect(value, depth + 1)
+
+    collect(data)
     result: list[ParcelEvent] = []
-    for event in raw_events:
-        if not isinstance(event, dict):
-            continue
+    for event in candidates:
         text = str(
             _value(
                 event,
                 ("status",),
+                ("statusText",),
+                ("kurzStatus",),
                 ("description",),
                 ("text",),
-                ("statusText",),
+                ("ereignis",),
+                ("eventText",),
             )
+            or _find_status_text(event)
             or "Unknown"
         )
         status, _ = normalize_status(text)
         result.append(
             ParcelEvent(
                 timestamp=_date(
-                    _value(event, ("timestamp",), ("date",), ("zeitpunkt",))
+                    _value(
+                        event,
+                        ("timestamp",),
+                        ("date",),
+                        ("zeitpunkt",),
+                        ("datum",),
+                    )
                 ),
                 status=status,
                 text=text,
                 location=_value(
-                    event, ("location",), ("ort",), ("locationName",)
+                    event,
+                    ("location",),
+                    ("ort",),
+                    ("locationName",),
+                    ("standort",),
                 ),
             )
         )
@@ -190,18 +265,12 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
         )
         if not tracking:
             continue
-        text = str(
-            _value(
-                info,
-                ("status",),
-                ("statusText",),
-                ("statusbeschreibung",),
-                ("sendungsdetails", "sendungsverlauf", "kurzStatus"),
-                ("sendungsdetails", "sendungsverlauf", "status"),
-                ("sendungsdetails", "status"),
-            )
-            or "Unknown"
+        details = (
+            item.get("sendungsdetails")
+            if isinstance(item.get("sendungsdetails"), dict)
+            else {}
         )
+        text = _find_status_text(item, info, details) or "Unknown"
         status, status_text = normalize_status(text)
         history = _events(item)
         last = history[-1] if history else None
@@ -233,15 +302,23 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                 location=last.location
                 if last
                 else _value(
-                    info,
+                    details,
                     ("location",),
                     ("ort",),
-                    ("sendungsdetails", "sendungsverlauf", "ort"),
-                    ("sendungsdetails", "sendungsverlauf", "location"),
-                ),
+                    ("standort",),
+                )
+                or _value(info, ("location",), ("ort",)),
                 status_time=last.timestamp
                 if last
-                else _date(_value(info, ("statusTime",), ("zeitpunkt",))),
+                else _date(
+                    _value(
+                        details,
+                        ("statusTime",),
+                        ("zeitpunkt",),
+                        ("datum",),
+                    )
+                    or _value(info, ("statusTime",), ("zeitpunkt",))
+                ),
                 estimated_delivery=_date(
                     _value(info, ("estimatedDelivery",), ("zustelltag",))
                 ),
