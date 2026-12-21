@@ -18,10 +18,10 @@ class AmazonClient:
         self.stores = stores
         self.account = account
 
-    async def async_fetch(self, http: ClientSession) -> list[Parcel]:
+    async def async_fetch(self, http: ClientSession, otp: str | None = None) -> list[Parcel]:
         result: list[Parcel] = []
         for store in self.stores:
-            session = await self.auth.async_ensure_session(http, store)
+            session = await self.auth.async_ensure_session(http, store, otp=otp)
             headers = {"Accept": "text/html", "Accept-Language": "de-DE,de;q=0.9"}
             if session.header():
                 headers["Cookie"] = session.header()
