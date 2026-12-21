@@ -41,7 +41,8 @@
           "password": "Password (leave empty to keep saved value)",
           "amazon_stores": "Amazon stores (leave empty to keep saved value)",
           "token": "New session as JSON (optional)",
-          "amazon_totp_secret": "New Amazon authenticator secret (leave empty to keep current)"
+          "amazon_totp_secret": "New Amazon authenticator secret (leave empty to keep current)",
+          "amazon_otp": "Amazon one-time password (leave empty if Amazon does not ask for it)"
         }
       },
       "dhl_browser": {
@@ -56,6 +57,13 @@
         "description": "Copy the displayed OTP to the Amazon page to confirm the authenticator setup. The code changes every 30 seconds. After confirming it on Amazon, click Submit here. The OTP is not stored.",
         "data": {
           "amazon_otp": "Current Amazon OTP"
+        }
+      },
+      "amazon_otp": {
+        "title": "Amazon one-time password",
+        "description": "Enter the one-time password sent by Amazon by SMS or another configured verification method. The code is used only for this login and is not stored.",
+        "data": {
+          "amazon_otp": "Amazon one-time password"
         }
       }
     },
