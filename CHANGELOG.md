@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.38] - 2026-12-21
+
+### Fixed
+- Clear the one-time DHL `dhllogin://` browser code immediately after a successful token exchange.
+- Prevent later manual or scheduled updates from reusing an expired DHL browser code.
+- Persist and use the exchanged DHL session for subsequent refreshes.
+
 ## [0.1.37] - 2026-12-21
 
 ### Fixed
