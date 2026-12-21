@@ -173,7 +173,7 @@ class _CountSensor(_Base):
 
 class _LastSyncSensor(_Base):
     _attr_translation_key = "last_successful_sync"
-    _attr_icon = "mdi:sync-check"
+    _attr_icon = "mdi:clock-check-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
