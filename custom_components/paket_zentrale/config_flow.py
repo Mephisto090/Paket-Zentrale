@@ -212,6 +212,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             and not self._amazon_data.get(CONF_PASSWORD)
         ):
             return await self._async_create_entry(self._amazon_data)
+        if self._amazon_data.get(CONF_AMAZON_TOTP_SECRET):
+            return await self.async_step_amazon_totp()
         return await self.async_step_amazon_2fa_confirm()
 
     async def async_step_amazon_2fa_confirm(self, user_input=None):
@@ -389,7 +391,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
                 description_placeholders={"amazon_otp": otp},
             )
-        return await self.async_step_amazon_otp()
+        return await self.async_step_amazon_2fa_confirm()
 
     async def async_step_dhl_browser(self, user_input=None):
         if user_input is None:
@@ -482,13 +484,16 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
             if user_input.get(key):
                 self._reauth_data[key] = user_input[key]
-        if user_input.get(CONF_AMAZON_TOTP_SECRET):
-            self._reauth_data[CONF_AMAZON_TOTP_SECRET] = user_input[
-                CONF_AMAZON_TOTP_SECRET
-            ]
+        new_totp_secret = str(
+            user_input.get(CONF_AMAZON_TOTP_SECRET, "")
+        ).strip()
+        if new_totp_secret:
+            self._reauth_data[CONF_AMAZON_TOTP_SECRET] = new_totp_secret
         otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
         if otp:
             self._reauth_data[CONF_AMAZON_OTP] = otp
+        if new_totp_secret:
+            return await self.async_step_amazon_totp()
         return await self.async_step_amazon_2fa_confirm()
 
     @staticmethod
