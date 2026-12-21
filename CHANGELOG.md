@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.32] - 2026-12-21
+
+### Added
+- Added a Home Assistant number entity to control the polling interval from 5 to 1440 minutes.
+- Added an Update now button entity for immediate synchronization of each provider account.
+
+### Changed
+- Limited the setup provider selection to the currently implemented providers: DHL and Amazon.
+- Normalized Amazon marketplace access to the canonical www.amazon.* web host for login and order retrieval.
+
+### Fixed
+- Prevented archived, delivered, and returned shipments from being resurrected by later provider responses without shipment history.
+- Used the latest DHL history event as the authoritative status, including pickup completion and delivery.
+- Kept the integration's version metadata synchronized at v0.1.32.
+
 ## [0.1.31] - 2026-12-21
 
 ### Added
