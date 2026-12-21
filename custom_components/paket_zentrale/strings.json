@@ -82,6 +82,7 @@
       "dhl_client_id_required": "A valid DHL OAuth client ID is required for the guided DHL login.",
       "invalid_amazon_totp_secret": "The Amazon authenticator secret is invalid.",
       "amazon_otp_required": "Amazon sent an OTP. Enter the newest code to continue the login.",
+      "amazon_otp_missing": "Enter the Amazon one-time password to continue, or wait for Amazon to send it.",
       "amazon_login_failed": "Amazon login could not be completed. Check the credentials and try again."
     }
   },
