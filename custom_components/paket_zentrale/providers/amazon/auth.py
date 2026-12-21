@@ -69,7 +69,17 @@ class AmazonAuth:
             raise ProviderAuthError("Amazon authentication required")
         base = f"https://{store}"
         sign_in = f"{base}/ap/signin"
-        headers = {"Accept": "text/html", "Accept-Language": "de-DE,de;q=0.9"}
+        headers = {
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "de-DE,de;q=0.9",
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/131.0.0.0 Safari/537.36"
+            ),
+        }
         try:
             async with http.get(sign_in, headers=headers) as response:
                 response.raise_for_status()
@@ -79,7 +89,8 @@ class AmazonAuth:
                 action = urljoin(sign_in, parser.action or "/ap/signin")
                 form = dict(parser.hidden)
             form.update({"email": self.username})
-            async with http.post(action, data=form, headers=headers) as response:
+            post_headers = {**headers, "Referer": sign_in, "Origin": base}
+            async with http.post(action, data=form, headers=post_headers) as response:
                 response.raise_for_status()
                 html = await response.text()
                 parser = _FormParser()
@@ -87,7 +98,7 @@ class AmazonAuth:
                 action = urljoin(sign_in, parser.action or "/ap/signin")
                 form = dict(parser.hidden)
             form.update({"password": self.password, "rememberMe": "true"})
-            async with http.post(action, data=form, headers=headers) as response:
+            async with http.post(action, data=form, headers=post_headers) as response:
                 response.raise_for_status()
                 html = await response.text()
                 state = detect_auth_state(html)
@@ -101,7 +112,11 @@ class AmazonAuth:
                     verify_url = urljoin(sign_in, parser.action or "/ap/cvf/verify")
                     verify_form = dict(parser.hidden)
                     verify_form.update({"code": otp, "otpCode": otp})
-                    async with http.post(verify_url, data=verify_form, headers=headers) as verification:
+                    async with http.post(
+                        verify_url,
+                        data=verify_form,
+                        headers={**post_headers, "Referer": action},
+                    ) as verification:
                         verification.raise_for_status()
                         html = await verification.text()
                         if detect_auth_state(html) in {"captcha", "otp_required", "login_required"}:
@@ -118,4 +133,7 @@ class AmazonAuth:
         except (ProviderAuthError, ProviderUnavailable):
             raise
         except ClientResponseError as err:
-            raise ProviderUnavailable("Amazon sign-in is currently unavailable") from err
+            status = f" HTTP {err.status}" if err.status else ""
+            raise ProviderUnavailable(
+                f"Amazon sign-in is currently unavailable{status}"
+            ) from err
