@@ -303,8 +303,9 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="amazon_otp",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_AMAZON_OTP): vol.All(
-                        str, vol.Length(min=4, max=32)
+                    vol.Optional(CONF_AMAZON_OTP, default=""): vol.Any(
+                        "",
+                        vol.All(str, vol.Length(min=4, max=32)),
                     )
                 }
             ),
@@ -343,7 +344,11 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Continue the pending Amazon login with the received one-time password."""
         if user_input is None:
             return self._show_amazon_otp_form()
-        otp = str(user_input[CONF_AMAZON_OTP]).strip()
+        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
+        if not otp:
+            return await self._async_amazon_login(
+                reauth=hasattr(self, "_reauth_entry")
+            )
         if hasattr(self, "_reauth_entry"):
             self._reauth_data[CONF_AMAZON_OTP] = otp
             return await self._async_amazon_login(otp=otp, reauth=True)
