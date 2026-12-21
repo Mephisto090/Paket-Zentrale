@@ -9,6 +9,7 @@ from homeassistant.core import callback
 from .const import (
     CONF_ACCOUNT_NAME,
     CONF_AMAZON_STORES,
+    CONF_AMAZON_TOTP_SECRET,
     CONF_DHL_CLIENT_ID,
     CONF_DHL_CLIENT_SECRET,
     CONF_DHL_CODE_VERIFIER,
@@ -140,6 +141,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Optional(CONF_USERNAME, default=""): str,
                         vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                        vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(str, vol.Length(max=128)),
                         vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
                     }
                 )
@@ -290,6 +292,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Optional(CONF_USERNAME, default=""): str,
                         vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
                         vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
+                        vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(str, vol.Length(max=128)),
                         vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
                     }
                 ),
@@ -301,7 +304,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._provider == "dhl":
             return await self.async_step_dhl_browser(user_input)
         data = dict(self._reauth_entry.data)
-        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_STORES):
+        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_TOTP_SECRET, CONF_AMAZON_STORES):
             if user_input.get(key):
                 data[key] = user_input[key]
         self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
