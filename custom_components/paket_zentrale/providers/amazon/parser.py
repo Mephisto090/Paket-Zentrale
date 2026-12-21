@@ -90,15 +90,29 @@ def parse_orders(html: str, store: str, account: str | None = None) -> list[Parc
 
 
 def detect_auth_state(html: str) -> str | None:
+    """Classify Amazon auth pages without treating normal order pages as login pages."""
     value = html.casefold()
-    if any(x in value for x in ("captcha", "cvf_captcha", "löse das rätsel")):
+    if any(
+        marker in value
+        for marker in (
+            "captcha", "cvf_captcha", "löse das rätsel", "solve this puzzle",
+        )
+    ):
         return "captcha"
-    if any(x in value for x in ("verification-code", "bestätigungscode", "transactionapproval", "one-time password")):
+    otp_markers = (
+        "auth-mfa-otpcode", "auth-mfa-otp", "otpcode",
+        "verification-code", "verification code", "bestätigungscode",
+        "einmalpasswort", "einmalcode", "one-time password",
+        "two-step verification", "2-step verification",
+        "2-schritt-verifizierung", "zweistufige verifizierung",
+        "transactionapproval", "verify your identity",
+    )
+    if any(marker in value for marker in otp_markers):
         return "otp_required"
-    if "amazon anmelden" in value:
-        return "login_required"
-    if "/ap/signin" in value and re.search(
-        r"<(?:form|input)[^>]*(?:password|sign-in|signin)",
+    if re.search(
+        r'<(?:form|input)[^>]+(?:action=["\'][^"\']*/ap/signin|'
+        r'id=["\'](?:ap_signin|sign-in|signin)[^"\']*|'
+        r'name=["\'](?:password|email|sign-in)[^"\']*)',
         value,
         re.I,
     ):
