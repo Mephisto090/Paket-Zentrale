@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from aiohttp import ClientResponseError, ClientSession
+from urllib.parse import urlsplit
 
 from ...models import Parcel
 from ..base import ProviderAuthError, ProviderUnavailable
@@ -36,6 +37,14 @@ class AmazonClient:
                         raise ProviderAuthError(f"Amazon-{store}-Sitzung ist abgelaufen")
                     response.raise_for_status()
                     html = await response.text()
+                if self.auth.debug:
+                    LOGGER.warning(
+                        "Amazon debug: order_history_response store=%s status=%s path=%s body_chars=%s",
+                        store,
+                        response.status,
+                        urlsplit(str(response.url)).path,
+                        len(html),
+                    )
                 state = detect_auth_state(html)
                 if self.auth.debug:
                     LOGGER.warning(
@@ -66,6 +75,14 @@ class AmazonClient:
                             )
                         retry_response.raise_for_status()
                         html = await retry_response.text()
+                    if self.auth.debug:
+                        LOGGER.warning(
+                            "Amazon debug: retry_order_history_response store=%s status=%s path=%s body_chars=%s",
+                            store,
+                            retry_response.status,
+                            urlsplit(str(retry_response.url)).path,
+                            len(html),
+                        )
                     state = detect_auth_state(html)
                     if state == "captcha":
                         raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
@@ -80,8 +97,23 @@ class AmazonClient:
                             f"(auth_stage={self.auth.auth_stage})"
                         )
                 result.extend(parse_orders(html, store, self.account))
-            except (ProviderAuthError, ProviderUnavailable):
+            except (ProviderAuthError, ProviderUnavailable) as err:
+                if self.auth.debug:
+                    LOGGER.warning(
+                        "Amazon debug: fetch_failed store=%s exception=%s stage=%s",
+                        store,
+                        type(err).__name__,
+                        self.auth.auth_stage,
+                    )
                 raise
             except ClientResponseError as err:
+                if self.auth.debug:
+                    LOGGER.warning(
+                        "Amazon debug: http_failed store=%s exception=%s status=%s stage=%s",
+                        store,
+                        type(err).__name__,
+                        err.status,
+                        self.auth.auth_stage,
+                    )
                 raise ProviderUnavailable(f"Amazon-{store} momentan nicht erreichbar") from err
         return result
