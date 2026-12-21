@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.39] - 2026-12-21
+
+### Fixed
+
+- Keep all non-archived DHL shipments visible in the unified shipment overview.
+- Prevent a successful DHL response from producing an empty overview when the active-status filter contains no entries.
+- Keep provider-specific status counters available for active, delivered, out-for-delivery, and problem shipments.
+- Add safe provider and registry status counts to diagnostics to make future DHL parsing/filter issues traceable.
+- Rename the unified overview from “Active shipments” to “Shipments”; German translation is “Sendungen”.
+
 ## [0.1.38] - 2026-12-21
 
 ### Fixed
@@ -246,3 +256,4 @@ All notable changes to Paket-Zentrale are documented here.
 - Alte DHL-Tokens und einmalige Browsercodes werden vor einer neuen Anmeldung entfernt.
 - Englisch ist jetzt die Standardsprache für Quelltext, Entitätsnamen, Statuswerte und Attribute.
 - Deutsche Home-Assistant-Übersetzungen bleiben verfügbar.
+
