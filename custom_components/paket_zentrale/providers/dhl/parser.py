@@ -45,13 +45,22 @@ def _shipment_entries(payload: Any) -> list[dict[str, Any]]:
             if marker in seen:
                 return
             seen.add(marker)
-            if (
-                isinstance(node.get("sendungsinfo"), dict)
-                or isinstance(node.get("sendungsdetails"), dict)
-            ) and any(
-                node.get(key) not in (None, "")
-                for key in ("id", "shipmentId", "trackingNumber", "sendungsnummer", "piececode")
-            ):
+            nested_info = node.get("sendungsinfo")
+            nested_details = node.get("sendungsdetails")
+            nested_info = nested_info if isinstance(nested_info, dict) else {}
+            nested_details = nested_details if isinstance(nested_details, dict) else {}
+            has_tracking = any(
+                container.get(key) not in (None, "")
+                for container in (node, nested_info, nested_details)
+                for key in (
+                    "id",
+                    "shipmentId",
+                    "trackingNumber",
+                    "sendungsnummer",
+                    "piececode",
+                )
+            )
+            if (nested_info or nested_details) and has_tracking:
                 found.append(node)
                 return
             for key, value in node.items():
@@ -171,7 +180,13 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
             ("trackingNumber",),
             ("sendungsnummer",),
             ("piececode",),
-            ("id",)
+            ("id",),
+        ) or _value(
+            item.get("sendungsdetails", {}),
+            ("trackingNumber",),
+            ("sendungsnummer",),
+            ("piececode",),
+            ("id",),
         )
         if not tracking:
             continue
