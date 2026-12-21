@@ -110,6 +110,12 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             data.pop("dhl_code_verifier", None)
         self.hass.config_entries.async_update_entry(self.entry, data=data)
 
+    def set_poll_interval(self, minutes: int) -> int:
+        """Apply and persist the polling interval on the active coordinator."""
+        value = max(5, min(1440, int(minutes)))
+        self.update_interval = timedelta(minutes=value)
+        return value
+
     @property
     def provider_label(self) -> str:
         return PROVIDER_LABELS.get(self.provider_name, self.provider_name)
