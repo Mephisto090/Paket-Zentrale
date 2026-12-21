@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.31] - 2026-12-21
+
+### Added
+- Added a single shipment overview attribute containing the complete active shipment list.
+- Removed the need for one Home Assistant entity per shipment.
+- Added automatic cleanup of legacy per-shipment entities during integration setup.
+
+### Fixed
+- Improved DHL status extraction from nested shipment details and status history.
+- Mapped unknown DHL statuses to `in_transit` instead of exposing `unknown`.
+- Replaced visible `Unknown` and `Unbekannt` fallback text with `In transit`.
+- Changed the last successful synchronization icon to `mdi:clock-check-outline`.
+- Synchronized the integration manifest version with v0.1.31.
+
 ## [0.1.30] - 2026-12-21
 
 ### Fixed
