@@ -40,15 +40,19 @@ class _FormParser(HTMLParser):
         super().__init__()
         self.action: str | None = None
         self.hidden: dict[str, str] = {}
+        self.inputs: dict[str, tuple[str, str]] = {}
 
     def handle_starttag(self, tag: str, attrs) -> None:
         values = dict(attrs)
         if tag == "form" and self.action is None and values.get("action"):
             self.action = values["action"]
         if tag == "input" and values.get("name"):
+            name = values["name"]
             input_type = values.get("type", "text").casefold()
+            value = values.get("value", "")
+            self.inputs[name] = (input_type, value)
             if input_type == "hidden":
-                self.hidden[values["name"]] = values.get("value", "")
+                self.hidden[name] = value
 
 
 @dataclass(slots=True)
@@ -272,13 +276,27 @@ class AmazonAuth:
                     raise ProviderAuthError(
                         "Amazon OTP or 2SV code required; re-authentication needed"
                     )
-                verify_url, verify_form = self._form(html, response_url)
+                verify_parser = _FormParser()
+                verify_parser.feed(html)
+                verify_url = urljoin(response_url, verify_parser.action or "/ap/signin")
+                verify_form = dict(verify_parser.hidden)
                 verify_form.pop("undefined", None)
+                otp_fields = [
+                    name
+                    for name, (input_type, _value) in verify_parser.inputs.items()
+                    if input_type in {"text", "tel", "number"} and any(
+                        marker in name.casefold()
+                        for marker in ("otp", "code", "verification", "auth-mfa")
+                    )
+                ]
+                for field in otp_fields:
+                    verify_form[field] = otp
                 verify_form.update(
                     {
                         "action": "code",
                         "code": otp,
                         "otpCode": otp,
+                        "auth-mfa-otpcode": otp,
                         "rememberDevice": "true",
                     }
                 )
