@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from homeassistant.components.number import NumberEntity
+from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -32,18 +33,18 @@ class _PollingIntervalNumber(
     _attr_native_min_value = 5
     _attr_native_max_value = 1440
     _attr_native_step = 5
-    _attr_mode = "box"
+    _attr_mode = NumberMode.BOX
 
     def __init__(
         self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, entry.entry_id)},
-            "name": entry.title,
-            "manufacturer": "Paket-Zentrale",
-        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.title,
+            manufacturer="Paket-Zentrale",
+        )
 
     @property
     def unique_id(self) -> str:
