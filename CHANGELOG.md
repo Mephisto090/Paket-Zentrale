@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.29] - 2026-12-21
+## [0.1.30] - 2026-12-21
 
 ### Fixed
 - Keep DHL shipments visible when the provider status is not yet normalized.
@@ -9,7 +9,7 @@
 - Preserve DHL event timestamps, locations, and status history from nested responses.
 - Fixed the DHL reauthentication dialog so the generated login URL is inserted directly.
 - Fixed literal `\\n` text appearing in the DHL login instructions.
-- Synchronized the integration manifest version with v0.1.29.
+- Synchronized the integration manifest version with v0.1.30.
 
 ## [0.1.27] - 2026-12-21
 
