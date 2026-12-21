@@ -488,7 +488,7 @@ class PaketZentraleOptionsFlow(config_entries.OptionsFlow):
     """Edit polling and retention settings."""
 
     def __init__(self, config_entry) -> None:
-        self.config_entry = config_entry
+        self._entry = config_entry
 
     async def async_step_init(self, user_input=None):
         if user_input is not None:
@@ -499,15 +499,15 @@ class PaketZentraleOptionsFlow(config_entries.OptionsFlow):
                 {
                     vol.Required(
                         "poll_interval",
-                        default=self.config_entry.options.get("poll_interval", DEFAULT_POLL_INTERVAL),
+                        default=self._entry.options.get("poll_interval", DEFAULT_POLL_INTERVAL),
                     ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440)),
                     vol.Required(
                         "archive_days",
-                        default=self.config_entry.options.get("archive_days", DEFAULT_ARCHIVE_DAYS),
+                        default=self._entry.options.get("archive_days", DEFAULT_ARCHIVE_DAYS),
                     ): vol.All(vol.Coerce(int), vol.Range(min=0, max=3650)),
                     vol.Required(
                         CONF_DEBUG_LOGGING,
-                        default=self.config_entry.options.get(CONF_DEBUG_LOGGING, False),
+                        default=self._entry.options.get(CONF_DEBUG_LOGGING, False),
                     ): bool,
                 }
             ),
