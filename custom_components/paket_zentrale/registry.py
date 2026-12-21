@@ -45,7 +45,21 @@ class ParcelRegistry:
             # already delivered or returned/archived shipment.
             terminal_statuses = {STATUS_DELIVERED, STATUS_RETURNED}
             previous_status = previous.get("status") if previous else None
-            if previous and (
+            synthetic_history = (
+                len(parcel.history) == 1
+                and parcel.history[0].timestamp is None
+            )
+            if (
+                previous
+                and previous_status in ACTIVE_STATUSES
+                and parcel.status in terminal_statuses
+                and synthetic_history
+            ):
+                # An archive marker without a real DHL event is not enough to
+                # turn a previously active shipment into a delivered one.
+                # Preserve the last trustworthy active snapshot.
+                snapshot = dict(previous)
+            elif previous and (
                 previous.get("archived", False)
                 or (
                     previous_status in terminal_statuses
