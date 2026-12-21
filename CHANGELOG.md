@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.46] - 2026-12-21
+
+### Added
+
+- Detect the current Amazon authentication challenge from the returned login page.
+- Show whether Amazon is requesting a CAPTCHA, authenticator/TOTP code, SMS/e-mail verification code, or another verification step.
+
+### Fixed
+
+- Make the Amazon OTP dialog explain what Amazon currently requests instead of showing only a generic message.
+- Keep the no-code/restart-login path available when Amazon does not deliver a code.
+- Keep challenge diagnostics safe by never logging passwords, OTPs, cookies, tokens, or raw provider HTML.
+
+
 ## [0.1.45] - 2026-12-21
 
 ### Fixed
