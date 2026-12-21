@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.45] - 2026-12-21
+
+### Fixed
+
+- Wire Amazon authenticator setup into the login flow.
+- Show the current TOTP code after an authenticator secret is entered.
+- Keep the 2FA confirmation step before starting the Amazon login.
+- Continue to the optional SMS or e-mail OTP step only when Amazon requests it.
+- Keep the Amazon OTP input visible and prevent empty OTP submissions.
+
 ## [0.1.44] - 2026-12-21
 
 ### Fixed
