@@ -302,6 +302,11 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if otp_required
             else vol.Optional(CONF_AMAZON_OTP, default="")
         )
+        otp_validator = (
+            vol.All(str, vol.Length(min=4, max=32))
+            if otp_required
+            else vol.Any("", vol.All(str, vol.Length(min=4, max=32)))
+        )
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema(
@@ -316,7 +321,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(
                         str, vol.Length(max=256)
                     ),
-                    otp_field: vol.All(str, vol.Length(min=4, max=32)),
+                    otp_field: otp_validator,
                 }
             ),
             errors=errors or {},
