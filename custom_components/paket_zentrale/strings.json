@@ -18,7 +18,7 @@
       },
       "credentials": {
         "title": "{provider} account",
-        "description": "Passwords, tokens, and OTPs are never logged. For Amazon, enter your Amazon e-mail address and password, leave “Token or browser code” empty initially, and click “Submit”. Amazon may require a separate SMS, e-mail, 2FA, or CAPTCHA confirmation. For DHL, follow the browser-login instructions shown in the next step.",
+        "description": "Passwords, tokens, and OTPs are never logged. {provider_description}",
         "data": {
           "username": "Username or e-mail",
           "password": "Password",
@@ -33,7 +33,7 @@
       },
       "reauth_confirm": {
         "title": "Re-authenticate {provider}",
-        "description": "The session has expired. Open the DHL login URL below in a normal browser, complete the sign-in, and paste the returned dhllogin:// URL here. If the browser shows a blank page, open Developer Tools with F12, select Network, enable Preserve log, repeat the login, and copy the Location value from the red login?code=... request.\n\nDHL login URL:\n{dhl_auth_url}",
+        "description": "{reauth_description}",
         "data": {
           "dhl_login_code": "New DHL browser code",
           "username": "Username or e-mail",
