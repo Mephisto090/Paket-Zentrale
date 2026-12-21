@@ -75,7 +75,9 @@
     "error": {
       "invalid_dhl_code": "Die URL muss mit dhllogin:// beginnen.",
       "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt.",
-      "invalid_amazon_totp_secret": "Der Amazon-Authentifikator-Schlüssel ist ungültig."
+      "invalid_amazon_totp_secret": "Der Amazon-Authentifikator-Schlüssel ist ungültig.",
+      "amazon_otp_required": "Amazon hat ein Einmalkennwort gesendet. Gib den neuesten Code ein, um die Anmeldung fortzusetzen.",
+      "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut."
     }
   },
   "options": {
