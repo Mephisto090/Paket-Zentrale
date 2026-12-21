@@ -61,9 +61,10 @@
       },
       "amazon_otp": {
         "title": "Amazon one-time password",
-        "description": "Enter the one-time password sent by Amazon by SMS or another configured verification method. The code is used only for this login and is not stored.",
+        "description": "Amazon requests a one-time password for this login. If no code arrived, select the option below to restart the login. The code is used only for this login and is not stored.",
         "data": {
-          "amazon_otp": "Amazon one-time password"
+          "amazon_otp": "Amazon one-time password",
+          "amazon_otp_not_received": "No code received – restart login"
         }
       },
       "amazon_2fa_confirm": {
@@ -82,6 +83,7 @@
       "dhl_client_id_required": "A valid DHL OAuth client ID is required for the guided DHL login.",
       "invalid_amazon_totp_secret": "The Amazon authenticator secret is invalid.",
       "amazon_otp_required": "Amazon sent an OTP. Enter the newest code to continue the login.",
+      "amazon_otp_not_received": "Amazon did not provide a code. Start the login again to request a new code.",
       "amazon_otp_missing": "Enter the Amazon one-time password to continue, or wait for Amazon to send it.",
       "amazon_login_failed": "Amazon login could not be completed. Check the credentials and try again."
     }
