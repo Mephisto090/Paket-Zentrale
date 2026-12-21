@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.41] - 2026-12-21
+
+### Added
+
+- Add a dedicated active shipments count for each provider account.
+- Add return shipments and archived shipments counters.
+- Add a shipment status summary sensor with status counts and totals.
+- Add a separate connection status sensor with connected, error, reauth_required, and unknown states.
+
+### Changed
+
+- Keep the central shipment list as the detailed overview entity.
+- Track authentication failures explicitly for connection status and diagnostics.
+- Provide English entity names with German translations.
+
 ## [0.1.40] - 2026-12-21
 
 ### Added
