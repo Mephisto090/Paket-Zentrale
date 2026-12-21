@@ -322,18 +322,10 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
             last = history[-1]
             status, status_text = normalize_status(last.text)
         else:
-            if _is_archived(item):
-                # DHL can retain a shipment in the archive after removing
-                # its detailed tracking events. An archived entry without an
-                # explicit return status is a completed delivery, not transit.
-                if status in {
-                    STATUS_ORDERED,
-                    STATUS_PREPARING,
-                    STATUS_IN_TRANSIT,
-                    STATUS_UNKNOWN,
-                }:
-                    status = STATUS_DELIVERED
-                    status_text = "Delivered"
+            # An archive marker alone is not proof of delivery. DHL also
+            # returns active shipments without detailed events in this list.
+            # The persistent registry handles stale terminal records and
+            # prevents us from silently losing active shipments.
             history = [
                 ParcelEvent(
                     timestamp=None,
