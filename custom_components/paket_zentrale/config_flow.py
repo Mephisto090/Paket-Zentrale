@@ -225,8 +225,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     "provider_description": self._provider_description(),
                 },
             )
+        data = self._reauth_data if hasattr(self, "_reauth_entry") else self._amazon_data
         return await self._async_amazon_login(
-            reauth=hasattr(self, "_reauth_entry")
+            otp=data.get(CONF_AMAZON_OTP),
+            reauth=hasattr(self, "_reauth_entry"),
         )
 
     async def _async_amazon_login(self, otp: str | None = None, reauth: bool = False):
@@ -488,10 +490,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
         if otp:
             self._reauth_data[CONF_AMAZON_OTP] = otp
-        return await self._async_amazon_login(
-            otp=otp or None,
-            reauth=True,
-        )
+        return await self.async_step_amazon_2fa_confirm()
 
     @staticmethod
     @callback
