@@ -20,6 +20,14 @@ from .parser import detect_auth_state
 from ...amazon_flow import generate_totp
 
 
+def _amazon_base_url(store: str) -> str:
+    """Return Amazon's canonical web host for the configured marketplace."""
+    host = store.strip().lower()
+    if not host.startswith("www."):
+        host = f"www.{host}"
+    return f"https://{host}"
+
+
 _AMAZON_UA = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_7 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
@@ -160,7 +168,7 @@ class AmazonAuth:
         if not self.username or not self.password:
             raise ProviderAuthError("Amazon authentication required")
 
-        base = f"https://{store}"
+        base = _amazon_base_url(store)
         return_to = f"{base}/gp/css/order-history?ie=UTF8&ref_=nav_orders_first"
         sign_in = (
             f"{base}/ap/signin?"
