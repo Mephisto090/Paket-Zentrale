@@ -1,11 +1,22 @@
 # Changelog
 
+## [0.1.44] - 2026-12-21
+
+### Fixed
+
+- Improve Amazon OTP and verification-page detection for regional login variants.
+- Show the Amazon OTP input as an optional field during re-authentication.
+- Keep the Amazon 2FA confirmation step before submitting credentials or OTP.
+- Include a safe authentication stage in Amazon re-authentication errors for troubleshooting.
+- Keep credentials, OTPs, cookies, tokens, and raw provider HTML out of logs.
+
 ## [0.1.43] - 2026-12-21
 
 ### Fixed
 
 - Fix the Home Assistant options flow crash caused by assigning to the read-only `config_entry` property.
 - Restore working integration settings and reauthentication dialogs after opening the configuration controls.
+
 
 ## [0.1.42] - 2026-12-21
 
