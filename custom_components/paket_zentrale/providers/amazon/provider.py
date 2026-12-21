@@ -6,7 +6,7 @@ import json
 
 from aiohttp import ClientSession
 
-from ...const import CONF_AMAZON_STORES, CONF_TOKEN
+from ...const import CONF_AMAZON_STORES, CONF_AMAZON_TOTP_SECRET, CONF_TOKEN
 from ..base import ProviderClient
 from .auth import AmazonAuth, AmazonSession
 from .client import AmazonClient
@@ -28,7 +28,7 @@ class AmazonProvider(ProviderClient):
         return AmazonSession({})
 
     async def async_fetch(self, session: ClientSession) -> list:
-        self.auth = AmazonAuth(self._session(), self.username, self.password)
+        self.auth = AmazonAuth(self._session(), self.username, self.password, self.config.get(CONF_AMAZON_TOTP_SECRET))
         return await AmazonClient(self.auth, self._stores(), self.config.get("account_name")).async_fetch(session)
 
     @property
