@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import logging
 
 from aiohttp import ClientResponseError, ClientSession
 
@@ -13,6 +14,7 @@ from ..base import ProviderAuthError, ProviderUnavailable
 
 SHIPMENTS_URL = "https://www.dhl.de/int-verfolgen/data/search"
 LETTERS_URL = "https://www.dhl.de/int-aviseanzeigen/advices"
+LOGGER = logging.getLogger(__name__)
 
 
 def _payload_shape(payload: Any) -> dict[str, Any]:
@@ -34,12 +36,14 @@ def _payload_shape(payload: Any) -> dict[str, Any]:
 
 class DHLClient:
     def __init__(
-        self, auth: DHLAuth, account: str | None, include_letters: bool = True
+        self, auth: DHLAuth, account: str | None, include_letters: bool = True, debug: bool = False
     ) -> None:
         self.auth = auth
         self.account = account
         self.include_letters = include_letters
+        self.debug = debug
         self.last_response_shape: dict[str, Any] = {}
+        self.debug_info: dict[str, Any] = {}
 
     async def async_fetch(self, http: ClientSession) -> list[Parcel]:
         session = await self.auth.async_get_session(http)
@@ -66,6 +70,7 @@ class DHLClient:
                 response.raise_for_status()
                 discovery = await response.json(content_type=None)
                 self.last_response_shape = {"discovery": _payload_shape(discovery)}
+                self.debug_info = {"discovery_http_status": response.status}
                 shipment_ids = []
                 for shipment in _shipment_entries(discovery):
                         if not isinstance(shipment, dict):
@@ -84,6 +89,7 @@ class DHLClient:
                         )
                         if shipment_id:
                             shipment_ids.append(str(shipment_id))
+                self.debug_info["discovery_candidate_count"] = len(shipment_ids)
                 details = discovery
                 if shipment_ids:
                     async with http.get(
@@ -101,12 +107,16 @@ class DHLClient:
                         detail_response.raise_for_status()
                         details = await detail_response.json(content_type=None)
                         self.last_response_shape["details"] = _payload_shape(details)
+                        self.debug_info["details_http_status"] = detail_response.status
                 result = parse_shipments(details, self.account)
                 self.last_response_shape["parsed_shipments"] = len(result)
+                self.debug_info["parsed_detail_count"] = len(result)
+                self.debug_info["used_discovery_fallback"] = False
                 if not result and details is not discovery:
                     # DHL can return an empty or reduced detail response even though
                     # the discovery response already contains valid shipment objects.
                     result = parse_shipments(discovery, self.account)
+                    self.debug_info["used_discovery_fallback"] = True
             if self.include_letters:
                 async with http.get(
                     LETTERS_URL, params={"width": "414"}, headers=headers
@@ -117,8 +127,17 @@ class DHLClient:
                         )
                     response.raise_for_status()
                     letters_payload = await response.json(content_type=None)
+                    self.debug_info["letters_http_status"] = response.status
                     self.last_response_shape["letters"] = _payload_shape(letters_payload)
                     result.extend(parse_letters(letters_payload, self.account))
+                if self.debug:
+                    LOGGER.warning(
+                        "DHL debug: discovery=%s candidates=%s parsed=%s fallback=%s",
+                        self.last_response_shape.get("discovery", {}),
+                        self.debug_info.get("discovery_candidate_count", 0),
+                        self.debug_info.get("parsed_detail_count", 0),
+                        self.debug_info.get("used_discovery_fallback", False),
+                    )
             return result
         except (ProviderAuthError, ClientResponseError):
             raise
