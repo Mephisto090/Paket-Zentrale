@@ -50,6 +50,13 @@
         "data": {
           "dhl_login_code": "Returned DHL browser URL"
         }
+      },
+      "amazon_totp": {
+        "title": "Amazon OTP confirmation",
+        "description": "Copy the displayed OTP to the Amazon page to confirm the authenticator setup. The code changes every 30 seconds. After confirming it on Amazon, click Submit here. The OTP is not stored.",
+        "data": {
+          "amazon_otp": "Current Amazon OTP"
+        }
       }
     },
     "abort": {
@@ -59,7 +66,8 @@
     },
     "error": {
       "invalid_dhl_code": "The URL must start with dhllogin://.",
-      "dhl_client_id_required": "A valid DHL OAuth client ID is required for the guided DHL login."
+      "dhl_client_id_required": "A valid DHL OAuth client ID is required for the guided DHL login.",
+      "invalid_amazon_totp_secret": "The Amazon authenticator secret is invalid."
     }
   },
   "options": {
