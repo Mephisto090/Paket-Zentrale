@@ -111,6 +111,11 @@
         "name": "Polling interval"
       }
     },
+    "button": {
+      "update_now": {
+        "name": "Update now"
+      }
+    },
     "binary_sensor": {
       "authentication": {
         "name": "Authentication"
