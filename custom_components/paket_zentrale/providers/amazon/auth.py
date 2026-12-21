@@ -1,16 +1,28 @@
-"""Amazon web-session authentication with bounded form handling."""
+"""Amazon web-session authentication with bounded form handling.
+
+The flow intentionally mirrors the multi-step browser flow used by the
+ioBroker parcel adapter, but keeps credentials, OTPs, cookies and HTML out of
+logs. CAPTCHA remains a manual user action.
+"""
 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
 
 from aiohttp import ClientResponseError, ClientSession
 
 from ..base import ProviderAuthError, ProviderUnavailable
 from .parser import detect_auth_state
+
+
+_AMAZON_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 16_7_7 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+)
 
 
 class _FormParser(HTMLParser):
@@ -21,10 +33,12 @@ class _FormParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs) -> None:
         values = dict(attrs)
-        if tag == "form" and values.get("action"):
+        if tag == "form" and self.action is None and values.get("action"):
             self.action = values["action"]
-        if tag == "input" and values.get("name") and values.get("type", "text") == "hidden":
-            self.hidden[values["name"]] = values.get("value", "")
+        if tag == "input" and values.get("name"):
+            input_type = values.get("type", "text").casefold()
+            if input_type == "hidden":
+                self.hidden[values["name"]] = values.get("value", "")
 
 
 @dataclass(slots=True)
@@ -44,10 +58,20 @@ class AmazonSession:
             raise ProviderAuthError("Amazon session has an invalid format")
         cookies = value.get("cookies", value)
         if isinstance(cookies, list):
-            cookies = {item.get("name"): item.get("value") for item in cookies if isinstance(item, dict)}
+            cookies = {
+                item.get("name"): item.get("value")
+                for item in cookies
+                if isinstance(item, dict)
+            }
         if not isinstance(cookies, dict):
             raise ProviderAuthError("Amazon cookies have an invalid format")
-        return cls({str(k): str(v) for k, v in cookies.items() if k and v is not None})
+        return cls(
+            {
+                str(key): str(item)
+                for key, item in cookies.items()
+                if key and item is not None
+            }
+        )
 
     def header(self) -> str:
         return "; ".join(f"{key}={value}" for key, value in self.cookies.items())
@@ -57,77 +81,209 @@ class AmazonSession:
 
 
 class AmazonAuth:
-    def __init__(self, session: AmazonSession, username: str | None, password: str | None) -> None:
+    def __init__(
+        self,
+        session: AmazonSession,
+        username: str | None,
+        password: str | None,
+    ) -> None:
         self.session = session
         self.username = username
         self.password = password
 
-    async def async_ensure_session(self, http: ClientSession, store: str, otp: str | None = None) -> AmazonSession:
+    @staticmethod
+    def _headers(
+        base: str,
+        referer: str | None = None,
+        *,
+        form: bool = False,
+    ) -> dict[str, str]:
+        headers = {
+            "Accept": (
+                "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                "image/avif,image/webp,image/apng,*/*;q=0.8"
+            ),
+            "Accept-Language": "de-DE,de;q=0.9",
+            "Accept-Charset": "utf-8",
+            "Cache-Control": "no-store",
+            "Pragma": "no-cache",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "same-origin" if referer else "none",
+            "Sec-Fetch-Dest": "document",
+            "User-Agent": _AMAZON_UA,
+        }
+        if referer:
+            headers["Referer"] = referer
+            headers["Origin"] = base
+        if form:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        return headers
+
+    @staticmethod
+    def _form(html: str, fallback: str) -> tuple[str, dict[str, str]]:
+        parser = _FormParser()
+        parser.feed(html)
+        action = urljoin(fallback, parser.action or "/ap/signin")
+        return action, dict(parser.hidden)
+
+    @staticmethod
+    def _is_two_step(html: str) -> bool:
+        return not re.search(r"<input[^>]+type=["']password["']", html, re.I)
+
+    async def _post_form(
+        self,
+        http: ClientSession,
+        url: str,
+        form: dict[str, str],
+        base: str,
+    ) -> tuple[str, str]:
+        async with http.post(
+            url,
+            data=form,
+            headers=self._headers(base, url, form=True),
+        ) as response:
+            response.raise_for_status()
+            return await response.text(), str(response.url)
+
+    async def async_ensure_session(
+        self,
+        http: ClientSession,
+        store: str,
+        otp: str | None = None,
+    ) -> AmazonSession:
         if self.session.cookies:
             return self.session
         if not self.username or not self.password:
             raise ProviderAuthError("Amazon authentication required")
+
         base = f"https://{store}"
-        sign_in = f"{base}/ap/signin"
-        headers = {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "de-DE,de;q=0.9",
-            "Cache-Control": "no-cache",
-            "Pragma": "no-cache",
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/131.0.0.0 Safari/537.36"
-            ),
-        }
+        return_to = f"{base}/gp/css/order-history?ie=UTF8&ref_=nav_orders_first"
+        sign_in = (
+            f"{base}/ap/signin?"
+            + urlencode(
+                {
+                    "_encoding": "UTF8",
+                    "accountStatusPolicy": "P1",
+                    "openid.assoc_handle": "deflex",
+                    "openid.claimed_id": (
+                        "http://specs.openid.net/auth/2.0/"
+                        "identifier_select"
+                    ),
+                    "openid.identity": (
+                        "http://specs.openid.net/auth/2.0/"
+                        "identifier_select"
+                    ),
+                    "openid.mode": "checkid_setup",
+                    "openid.ns": "http://specs.openid.net/auth/2.0",
+                    "openid.ns.pape": (
+                        "http://specs.openid.net/extensions/pape/1.0"
+                    ),
+                    "openid.pape.max_auth_age": "0",
+                    "openid.return_to": return_to,
+                    "pageId": "webcs-yourorder",
+                    "showRmrMe": "1",
+                }
+            )
+        )
+
         try:
-            async with http.get(sign_in, headers=headers) as response:
+            async with http.get(
+                sign_in,
+                headers=self._headers(base),
+            ) as response:
                 response.raise_for_status()
                 html = await response.text()
-                parser = _FormParser()
-                parser.feed(html)
-                action = urljoin(sign_in, parser.action or "/ap/signin")
-                form = dict(parser.hidden)
-            form.update({"email": self.username})
-            post_headers = {**headers, "Referer": sign_in, "Origin": base}
-            async with http.post(action, data=form, headers=post_headers) as response:
-                response.raise_for_status()
-                html = await response.text()
-                parser = _FormParser()
-                parser.feed(html)
-                action = urljoin(sign_in, parser.action or "/ap/signin")
-                form = dict(parser.hidden)
-            form.update({"password": self.password, "rememberMe": "true"})
-            async with http.post(action, data=form, headers=post_headers) as response:
-                response.raise_for_status()
-                html = await response.text()
+                action, form = self._form(html, sign_in)
+
+            # Amazon sometimes asks the mobile app/browser to acknowledge an
+            # untrusted-app warning before showing the actual sign-in form.
+            if "untrusted-app-sign-in-continue-button-announce" in html:
+                form.pop("sessionChallengeAck", None)
+                form.pop("ue_back", None)
+                form.pop("undefined", None)
+                html, response_url = await self._post_form(
+                    http, action, form, base
+                )
+                action, form = self._form(html, response_url)
+
+            # New Amazon accounts may use a separate unified email claim page.
+            if (
+                form.get("appAction") == "SIGNIN_CLAIM_COLLECT"
+                or "FullPageUnifiedClaimCollect" in html
+            ):
+                for key in (
+                    "webAuthnGetArbForAutofill",
+                    "webAuthnGetParametersForAutofill",
+                    "webAuthnChallengeIdForAutofill",
+                    "ue_back",
+                    "undefined",
+                ):
+                    form.pop(key, None)
+                form["email"] = self.username
+                html, response_url = await self._post_form(
+                    http, action, form, base
+                )
+                action, form = self._form(html, response_url)
+
+            # Support both Amazon's email-only two-step page and the older
+            # email/password page. Preserve every hidden field in either case.
+            if self._is_two_step(html):
+                form["email"] = self.username
+                html, response_url = await self._post_form(
+                    http, action, form, base
+                )
+                action, form = self._form(html, response_url)
+
+            form.pop("=", None)
+            form.pop("undefined", None)
+            form["rememberMe"] = "true"
+            form["password"] = self.password
+            html, response_url = await self._post_form(
+                http, action, form, base
+            )
+
+            state = detect_auth_state(html)
+            if state == "captcha":
+                raise ProviderUnavailable(
+                    "Amazon CAPTCHA detected; manual sign-in required"
+                )
+
+            if state == "otp_required":
+                if not otp:
+                    raise ProviderAuthError(
+                        "Amazon OTP or 2SV code required; re-authentication needed"
+                    )
+                verify_url, verify_form = self._form(html, response_url)
+                verify_form.pop("undefined", None)
+                verify_form.update(
+                    {
+                        "action": "code",
+                        "code": otp,
+                        "otpCode": otp,
+                        "rememberDevice": "true",
+                    }
+                )
+                html, _ = await self._post_form(
+                    http, verify_url, verify_form, base
+                )
                 state = detect_auth_state(html)
                 if state == "captcha":
-                    raise ProviderUnavailable("Amazon CAPTCHA detected; manual sign-in required")
-                if state == "otp_required":
-                    if not otp:
-                        raise ProviderAuthError("Amazon OTP or 2SV code required")
-                    parser = _FormParser()
-                    parser.feed(html)
-                    verify_url = urljoin(sign_in, parser.action or "/ap/cvf/verify")
-                    verify_form = dict(parser.hidden)
-                    verify_form.update({"code": otp, "otpCode": otp})
-                    async with http.post(
-                        verify_url,
-                        data=verify_form,
-                        headers={**post_headers, "Referer": action},
-                    ) as verification:
-                        verification.raise_for_status()
-                        html = await verification.text()
-                        if detect_auth_state(html) in {"captcha", "otp_required", "login_required"}:
-                            raise ProviderAuthError("Amazon OTP was not accepted")
-                if detect_auth_state(html) == "login_required":
-                    raise ProviderAuthError("Amazon sign-in was not accepted")
+                    raise ProviderUnavailable(
+                        "Amazon CAPTCHA detected; manual sign-in required"
+                    )
+                if state in {"otp_required", "login_required"}:
+                    raise ProviderAuthError("Amazon OTP was not accepted")
+
+            if state == "login_required":
+                raise ProviderAuthError("Amazon sign-in was not accepted")
+
             cookies = {}
-            for cookie in http.cookie_jar.filter_cookies(base):
-                cookies[cookie] = http.cookie_jar.filter_cookies(base)[cookie].value
+            jar = http.cookie_jar.filter_cookies(base)
+            for name, cookie in jar.items():
+                cookies[name] = cookie.value
             if not cookies:
                 raise ProviderAuthError("Amazon sign-in returned no session")
+
             self.session = AmazonSession(cookies)
             return self.session
         except (ProviderAuthError, ProviderUnavailable):
