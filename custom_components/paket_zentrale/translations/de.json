@@ -114,6 +114,21 @@
       },
       "shipment": {
         "name": "Sendung"
+      },
+      "active_shipments_count": {
+        "name": "Aktive Sendungen"
+      },
+      "return_shipments": {
+        "name": "Retouren"
+      },
+      "archived_shipments": {
+        "name": "Archivierte Sendungen"
+      },
+      "status_summary": {
+        "name": "Sendungsstatus-Übersicht"
+      },
+      "connection_status": {
+        "name": "Verbindungsstatus"
       }
     },
     "number": {
