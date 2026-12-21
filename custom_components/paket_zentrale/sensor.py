@@ -146,6 +146,7 @@ class _ActiveShipmentsSensor(_Base):
             "shipments": shipments,
             ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time,
             "provider_error": self.coordinator.provider_error,
+            "auth_stage": self.coordinator.provider_auth_stage,
         }
 
 
