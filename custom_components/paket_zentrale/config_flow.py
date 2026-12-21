@@ -103,7 +103,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return (
                 "The DHL session has expired. Open the DHL login URL below in a "
                 "normal browser, complete the sign-in, and paste the returned "
-                "dhllogin:// URL here.\\n\\nDHL login URL:\\n{dhl_auth_url}"
+                "dhllogin:// URL here.\n\n"
+                f"DHL login URL:\n{self._dhl_auth_url or ''}"
             )
         if self._provider == "amazon":
             return (
