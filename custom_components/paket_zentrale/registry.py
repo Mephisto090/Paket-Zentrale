@@ -96,6 +96,14 @@ class ParcelRegistry:
             and not parcel.get("archived", False)
         ]
 
+    def visible(self) -> list[dict]:
+        """Return every non-archived shipment for the unified overview."""
+        return [
+            parcel
+            for parcel in self._parcels.values()
+            if not parcel.get("archived", False)
+        ]
+
     def all(self) -> list[dict]:
         return list(self._parcels.values())
 
