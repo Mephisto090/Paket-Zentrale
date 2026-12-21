@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.34] - 2026-12-21
+
+### Fixed
+- Improved Amazon login-page detection to avoid false authentication failures on normal order pages.
+- Added recognition for current English and German Amazon OTP/2FA pages.
+- Submit Amazon OTP values using the detected MFA field as well as compatible regional field names.
+- Preserve Amazon hidden form fields during the MFA submission.
+
 ## [0.1.33] - 2026-12-21
 
 ### Added
