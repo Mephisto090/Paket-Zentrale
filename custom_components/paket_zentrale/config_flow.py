@@ -144,7 +144,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors={"base": "dhl_client_id_required"},
                     description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
                 )
-            from .providers.dhl.auth import build_authorization_url, create_pkce_pair
+            from .dhl_flow import build_authorization_url, create_pkce_pair
 
             verifier = (
                 self._dhl_data.get(CONF_DHL_CODE_VERIFIER)
@@ -215,7 +215,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_DHL_ACCOUNT_TYPE, DHL_ACCOUNT_PRIVATE
         )
         if self._provider == "dhl":
-            from .providers.dhl.auth import build_authorization_url, create_pkce_pair
+            from .dhl_flow import build_authorization_url, create_pkce_pair
 
             client_id = self._reauth_entry.data.get(CONF_DHL_CLIENT_ID)
             if not client_id:
