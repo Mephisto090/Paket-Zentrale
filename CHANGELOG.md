@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.23] - 2026-12-21
+
+### Added
+- Added provider summary sensors for active, delivered, out-for-delivery, and problem shipments.
+- Added last successful sync, provider error, and authentication connectivity entities.
+- Added dynamic entities for active shipments with shipment details and history.
+
+### Fixed
+- Preserved the existing summary sensor identity to avoid duplicate entities.
+- Kept English as the default entity and internal naming language.
+
+
 ## [0.1.22] - 2026-12-21
 
 ### Fixed
