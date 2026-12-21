@@ -89,6 +89,31 @@ def parse_orders(html: str, store: str, account: str | None = None) -> list[Parc
     return result
 
 
+def detect_auth_challenge(html: str) -> str:
+    """Return a safe description of the Amazon challenge shown in HTML."""
+    value = html.casefold()
+    if any(marker in value for marker in ("captcha", "cvf_captcha", "solve this puzzle")):
+        return "CAPTCHA"
+    if any(marker in value for marker in (
+        "authenticator app", "authentication app", "authenticator",
+        "auth-mfa", "totp", "one-time password app",
+    )):
+        return "authenticator/TOTP code"
+    if any(marker in value for marker in (
+        "sms", "text message", "texted", "mobile phone", "telefon",
+        "e-mail", "email", "email address",
+    )):
+        return "SMS/e-mail verification code"
+    if any(marker in value for marker in (
+        "verification code", "verification-code", "security code",
+        "bestätigungscode", "sicherheitscode", "einmalpasswort",
+        "one-time password", "einmalcode",
+    )):
+        return "verification code"
+    if "auth-workflow" in value or "/ap/signin" in value:
+        return "Amazon sign-in"
+    return "Amazon verification"
+
 def detect_auth_state(html: str) -> str | None:
     """Classify Amazon auth pages without treating normal order pages as login pages."""
     value = html.casefold()
