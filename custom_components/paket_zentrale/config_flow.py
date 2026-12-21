@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
+import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+
+from .providers.amazon.auth import AmazonAuth, AmazonSession
+from .providers.base import ProviderAuthError, ProviderUnavailable
 
 from .const import (
     CONF_ACCOUNT_NAME,
@@ -200,28 +206,136 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_dhl_browser()
 
         self._amazon_data = dict(user_input)
-        if self._amazon_data.get(CONF_AMAZON_TOTP_SECRET):
-            return await self.async_step_amazon_totp()
-        return await self.async_step_amazon_otp()
+        return await self._async_amazon_login()
+
+    async def _async_amazon_login(self, otp: str | None = None, reauth: bool = False):
+        """Start Amazon login and continue with OTP only when Amazon requests it."""
+        data = dict(self._amazon_data if not reauth else self._reauth_data)
+        stores = str(data.get(CONF_AMAZON_STORES, "amazon.de")).split(",")
+        store = next(
+            (
+                f"www.{item.strip().lower()}"
+                for item in stores
+                if item.strip()
+            ),
+            "www.amazon.de",
+        )
+        auth = AmazonAuth(
+            AmazonSession({}),
+            data.get(CONF_USERNAME, ""),
+            data.get(CONF_PASSWORD, ""),
+            data.get(CONF_AMAZON_TOTP_SECRET),
+        )
+        try:
+            timeout = aiohttp.ClientTimeout(total=60)
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
+                session = await auth.async_ensure_session(http, store, otp=otp)
+        except ProviderAuthError as err:
+            message = str(err).casefold()
+            if "otp" in message or "2sv" in message or "verification" in message:
+                if reauth:
+                    return self._show_amazon_reauth_form(
+                        otp_required=True,
+                        errors={"base": "amazon_otp_required"},
+                    )
+                return self.async_show_form(
+                    step_id="amazon_otp",
+                    data_schema=vol.Schema(
+                        {
+                            vol.Required(CONF_AMAZON_OTP): vol.All(
+                                str, vol.Length(min=4, max=32)
+                            )
+                        }
+                    ),
+                    errors={"base": "amazon_otp_required"},
+                )
+            if reauth:
+                return self._show_amazon_reauth_form(
+                    errors={"base": "amazon_login_failed"}
+                )
+            return self.async_show_form(
+                step_id="credentials",
+                data_schema=vol.Schema(
+                    {
+                        vol.Optional(CONF_USERNAME, default=data.get(CONF_USERNAME, "")): str,
+                        vol.Optional(CONF_PASSWORD, default=""): vol.All(
+                            str, vol.Length(max=512)
+                        ),
+                        vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(
+                            str, vol.Length(max=128)
+                        ),
+                        vol.Optional(CONF_AMAZON_STORES, default=data.get(CONF_AMAZON_STORES, "amazon.de")): vol.All(
+                            str, vol.Length(max=256)
+                        ),
+                    }
+                ),
+                errors={"base": "amazon_login_failed"},
+            )
+        except ProviderUnavailable:
+            if reauth:
+                return self._show_amazon_reauth_form(
+                    errors={"base": "amazon_login_failed"}
+                )
+            return self.async_show_form(
+                step_id="credentials",
+                data_schema=vol.Schema({}),
+                errors={"base": "amazon_login_failed"},
+            )
+
+        data[CONF_TOKEN] = json.dumps(session.as_dict())
+        data.pop(CONF_AMAZON_OTP, None)
+        if reauth:
+            self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
+            return self.async_abort(reason="reauth_successful")
+        return await self._async_create_entry(data)
+
+    def _show_amazon_reauth_form(self, otp_required: bool = False, errors=None):
+        """Show the reauth form, making OTP mandatory after Amazon requests it."""
+        otp_field = (
+            vol.Required(CONF_AMAZON_OTP)
+            if otp_required
+            else vol.Optional(CONF_AMAZON_OTP, default="")
+        )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_USERNAME, default=""): str,
+                    vol.Optional(CONF_PASSWORD, default=""): vol.All(
+                        str, vol.Length(max=512)
+                    ),
+                    vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(
+                        str, vol.Length(max=128)
+                    ),
+                    vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(
+                        str, vol.Length(max=256)
+                    ),
+                    otp_field: vol.All(str, vol.Length(min=4, max=32)),
+                }
+            ),
+            errors=errors or {},
+            description_placeholders={
+                "provider": PROVIDER_LABELS[self._provider],
+                "reauth_description": self._reauth_description(),
+            },
+        )
 
     async def async_step_amazon_otp(self, user_input=None):
-        """Collect a one-time SMS or 2FA code for the initial Amazon login."""
+        """Continue the pending Amazon login with the received one-time password."""
         if user_input is None:
             return self.async_show_form(
                 step_id="amazon_otp",
                 data_schema=vol.Schema(
                     {
-                        vol.Optional(
-                            CONF_AMAZON_OTP,
-                            default="",
-                        ): vol.All(str, vol.Length(max=32))
+                        vol.Required(CONF_AMAZON_OTP): vol.All(
+                            str, vol.Length(min=4, max=32)
+                        )
                     }
                 ),
             )
-        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
-        if otp:
-            self._amazon_data[CONF_AMAZON_OTP] = otp
-        return await self._async_create_entry(self._amazon_data)
+        otp = str(user_input[CONF_AMAZON_OTP]).strip()
+        self._amazon_data[CONF_AMAZON_OTP] = otp
+        return await self._async_amazon_login(otp=otp)
 
     async def async_step_amazon_totp(self, user_input=None):
         """Show the current Amazon OTP for authenticator activation."""
@@ -325,56 +439,29 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input=None):
-        if user_input is None:
-            if self._provider == "dhl":
-                return self.async_show_form(
-                    step_id="reauth_confirm",
-                    data_schema=vol.Schema(
-                        {vol.Required(CONF_DHL_LOGIN_CODE): vol.All(str, vol.Length(max=4096))}
-                    ),
-                    description_placeholders={
-                        "provider": PROVIDER_LABELS[self._provider],
-                        "dhl_auth_url": self._dhl_auth_url or "",
-                        "reauth_description": self._reauth_description(),
-                    },
-                )
-            return self.async_show_form(
-                step_id="reauth_confirm",
-                data_schema=vol.Schema(
-                    {
-                        vol.Optional(CONF_USERNAME, default=""): str,
-                        vol.Optional(CONF_PASSWORD, default=""): vol.All(str, vol.Length(max=512)),
-                        vol.Optional(CONF_TOKEN, default=""): vol.All(str, vol.Length(max=32768)),
-                        vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(str, vol.Length(max=128)),
-                        vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
-                        vol.Optional(CONF_AMAZON_OTP, default=""): vol.All(str, vol.Length(max=32)),
-                    }
-                ),
-                description_placeholders={
-                    "provider": PROVIDER_LABELS[self._provider],
-                    "reauth_description": self._reauth_description(),
-                },
-            )
         if self._provider == "dhl":
+            if user_input is None:
+                return await self.async_step_dhl_browser()
             return await self.async_step_dhl_browser(user_input)
-        data = dict(self._reauth_entry.data)
-        # Re-authentication must discard only the old Amazon session. Keep
-        # username, password, marketplace, and the saved 2FA secret unless
-        # the user explicitly enters a replacement value.
-        data.pop(CONF_TOKEN, None)
-        # The SMS/2FA one-time password is only a handoff to the first login.
-        data.pop(CONF_AMAZON_OTP, None)
+
+        if user_input is None:
+            self._reauth_data = dict(self._reauth_entry.data)
+            return self._show_amazon_reauth_form()
+
+        self._reauth_data = dict(self._reauth_entry.data)
+        self._reauth_data.pop(CONF_TOKEN, None)
+        self._reauth_data.pop(CONF_AMAZON_OTP, None)
         for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
             if user_input.get(key):
-                data[key] = user_input[key]
+                self._reauth_data[key] = user_input[key]
         if user_input.get(CONF_AMAZON_TOTP_SECRET):
-            data[CONF_AMAZON_TOTP_SECRET] = user_input[CONF_AMAZON_TOTP_SECRET]
-        if user_input.get(CONF_TOKEN):
-            data[CONF_TOKEN] = user_input[CONF_TOKEN]
-        if user_input.get(CONF_AMAZON_OTP):
-            data[CONF_AMAZON_OTP] = user_input[CONF_AMAZON_OTP]
-        self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
-        return self.async_abort(reason="reauth_successful")
+            self._reauth_data[CONF_AMAZON_TOTP_SECRET] = user_input[
+                CONF_AMAZON_TOTP_SECRET
+            ]
+        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
+        if otp:
+            self._reauth_data[CONF_AMAZON_OTP] = otp
+        return await self._async_amazon_login(otp=otp or None, reauth=True)
 
     @staticmethod
     @callback
