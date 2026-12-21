@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ARCHIVE_DAYS,
     CONF_DHL_LOGIN_CODE,
+    CONF_DEBUG_LOGGING,
     CONF_PASSWORD,
     CONF_POLL_INTERVAL,
     CONF_PROVIDER,
@@ -47,11 +48,15 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         provider_class = PROVIDER_CLASSES[self.provider_name]
         self.provider_error: str | None = None
         self.last_update_success_time: str | None = None
+        provider_config = dict(entry.data)
+        provider_config[CONF_DEBUG_LOGGING] = bool(
+            entry.options.get(CONF_DEBUG_LOGGING, False)
+        )
         self.provider = provider_class(
             entry.data.get(CONF_USERNAME),
             entry.data.get(CONF_PASSWORD),
             entry.data.get(CONF_TOKEN),
-            dict(entry.data),
+            provider_config,
         )
         interval = int(entry.options.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))
         super().__init__(
