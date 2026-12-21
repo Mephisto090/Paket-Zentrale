@@ -6,7 +6,7 @@ from aiohttp import ClientResponseError, ClientSession
 
 from ...models import Parcel
 from ..base import ProviderAuthError, ProviderUnavailable
-from .auth import AmazonAuth
+from .auth import AmazonAuth, AmazonSession
 from .parser import detect_auth_state, parse_orders
 
 ORDER_HISTORY = "/gp/css/order-history?ref_=nav_orders_first"
@@ -35,7 +35,31 @@ class AmazonClient:
                 if state == "captcha":
                     raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
                 if state in {"login_required", "otp_required"}:
-                    raise ProviderAuthError(f"Amazon-{store}: erneute Anmeldung erforderlich")
+                    # A persisted Amazon cookie can expire independently of
+                    # the Home Assistant entry. Clear only that provider
+                    # session and retry once with the saved credentials/TOTP.
+                    self.auth.session = AmazonSession({})
+                    session = await self.auth.async_ensure_session(
+                        http, store, otp=otp
+                    )
+                    if session.header():
+                        headers["Cookie"] = session.header()
+                    async with http.get(
+                        f"https://{store}{ORDER_HISTORY}", headers=headers
+                    ) as retry_response:
+                        if retry_response.status in (401, 403):
+                            raise ProviderAuthError(
+                                f"Amazon-{store}-Sitzung ist abgelaufen"
+                            )
+                        retry_response.raise_for_status()
+                        html = await retry_response.text()
+                    state = detect_auth_state(html)
+                    if state == "captcha":
+                        raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
+                    if state in {"login_required", "otp_required"}:
+                        raise ProviderAuthError(
+                            f"Amazon-{store}: erneute Anmeldung erforderlich"
+                        )
                 result.extend(parse_orders(html, store, self.account))
             except (ProviderAuthError, ProviderUnavailable):
                 raise
