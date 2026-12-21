@@ -6,8 +6,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, PLATFORMS
-from .coordinator import PaketZentraleCoordinator
-
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up the integration."""
@@ -17,6 +15,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up one provider account."""
+    from .coordinator import PaketZentraleCoordinator
+
     coordinator = PaketZentraleCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
