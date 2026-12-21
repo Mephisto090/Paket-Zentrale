@@ -51,6 +51,17 @@ class ParcelRegistry:
             )
             if (
                 previous
+                and previous_status in terminal_statuses
+                and parcel.provider == "dhl"
+                and parcel.status in ACTIVE_STATUSES
+                and synthetic_history
+            ):
+                # Repair records written by the earlier archive heuristic:
+                # if DHL currently reports an active shipment again, restore
+                # that live state instead of keeping a stale terminal snapshot.
+                snapshot = parcel.as_dict(include_secret=True)
+            elif (
+                previous
                 and previous_status in ACTIVE_STATUSES
                 and parcel.status in terminal_statuses
                 and synthetic_history
