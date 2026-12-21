@@ -9,6 +9,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -57,6 +58,18 @@ async def async_setup_entry(
         _LastSyncSensor(coordinator, entry),
         _ProviderErrorSensor(coordinator, entry),
     ]
+
+    # Remove legacy per-shipment entities created by older versions. The
+    # overview sensor now contains the complete shipment list as an attribute.
+    entity_registry = er.async_get(hass)
+    legacy_prefix = f"{entry.entry_id}_shipment_"
+    for entity in list(entity_registry.entities.values()):
+        if (
+            entity.config_entry_id == entry.entry_id
+            and entity.unique_id.startswith(legacy_prefix)
+        ):
+            entity_registry.async_remove(entity.entity_id)
+
     async_add_entities(entities)
 
 
