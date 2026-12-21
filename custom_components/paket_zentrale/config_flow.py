@@ -79,6 +79,37 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._dhl_account_type = user_input[CONF_DHL_ACCOUNT_TYPE]
         return await self.async_step_credentials()
 
+    def _provider_description(self) -> str:
+        """Return instructions specific to the selected provider."""
+        if self._provider == "dhl":
+            return (
+                "For DHL private customers, follow the browser-login instructions "
+                "shown in the next step."
+            )
+        if self._provider == "amazon":
+            return (
+                "For Amazon, enter your Amazon e-mail address and password. Leave "
+                "“Token or browser code” empty initially. Amazon may require SMS, "
+                "e-mail, 2FA, or CAPTCHA confirmation."
+            )
+        return "Use the credentials of your own provider account."
+
+    def _reauth_description(self) -> str:
+        """Return reauthentication instructions specific to the provider."""
+        if self._provider == "dhl":
+            return (
+                "The DHL session has expired. Open the DHL login URL below in a "
+                "normal browser, complete the sign-in, and paste the returned "
+                "dhllogin:// URL here.\\n\\nDHL login URL:\\n{dhl_auth_url}"
+            )
+        if self._provider == "amazon":
+            return (
+                "The Amazon session has expired. Enter your Amazon credentials "
+                "again and complete any SMS, e-mail, 2FA, or CAPTCHA confirmation. "
+                "A CAPTCHA must be solved manually."
+            )
+        return "The provider session has expired. Enter your credentials again."
+
     async def async_step_credentials(self, user_input=None):
         if user_input is None:
             if self._provider == "dhl":
@@ -123,7 +154,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(
                 step_id="credentials",
                 data_schema=schema,
-                description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+                description_placeholders={
+                    "provider": PROVIDER_LABELS[self._provider],
+                    "provider_description": self._provider_description(),
+                },
             )
 
         if self._provider == "dhl":
@@ -142,7 +176,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Required(CONF_DHL_LETTERS, default=True): bool,
                     }),
                     errors={"base": "dhl_client_id_required"},
-                    description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+                    description_placeholders={
+                    "provider": PROVIDER_LABELS[self._provider],
+                    "provider_description": self._provider_description(),
+                },
                 )
             from .dhl_flow import build_authorization_url, create_pkce_pair
 
@@ -243,6 +280,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     description_placeholders={
                         "provider": PROVIDER_LABELS[self._provider],
                         "dhl_auth_url": self._dhl_auth_url or "",
+                        "reauth_description": self._reauth_description(),
                     },
                 )
             return self.async_show_form(
@@ -255,7 +293,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(str, vol.Length(max=256)),
                     }
                 ),
-                description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+                description_placeholders={
+                    "provider": PROVIDER_LABELS[self._provider],
+                    "reauth_description": self._reauth_description(),
+                },
             )
         if self._provider == "dhl":
             return await self.async_step_dhl_browser(user_input)
