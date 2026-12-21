@@ -6,7 +6,7 @@ import json
 
 from aiohttp import ClientSession
 
-from ...const import CONF_ACCOUNT_NAME, CONF_DHL_LETTERS, CONF_TOKEN
+from ...const import CONF_ACCOUNT_NAME, CONF_DEBUG_LOGGING, CONF_DHL_LETTERS, CONF_TOKEN
 from ..base import ProviderClient
 from .auth import DHLAuth, DHLSession
 from .client import DHLClient
@@ -30,6 +30,7 @@ class DHLProvider(ProviderClient):
             self.auth,
             self.config.get(CONF_ACCOUNT_NAME),
             bool(self.config.get(CONF_DHL_LETTERS, True)),
+            bool(self.config.get(CONF_DEBUG_LOGGING, False)),
         )
         return await self.client.async_fetch(session)
 
@@ -37,6 +38,11 @@ class DHLProvider(ProviderClient):
     def last_response_shape(self) -> dict:
         """Expose only redacted DHL response structure for diagnostics."""
         return getattr(getattr(self, "client", None), "last_response_shape", {})
+
+    @property
+    def debug_info(self) -> dict:
+        """Expose safe, count-only fetch diagnostics."""
+        return getattr(getattr(self, "client", None), "debug_info", {})
 
     @property
     def session_data(self) -> dict:
