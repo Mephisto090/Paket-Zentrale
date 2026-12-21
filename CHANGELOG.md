@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.43] - 2026-12-21
+
+### Fixed
+
+- Fix the Home Assistant options flow crash caused by assigning to the read-only `config_entry` property.
+- Restore working integration settings and reauthentication dialogs after opening the configuration controls.
+
 ## [0.1.42] - 2026-12-21
 
 ### Added
