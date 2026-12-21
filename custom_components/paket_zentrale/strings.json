@@ -46,7 +46,7 @@
       },
       "dhl_browser": {
         "title": "DHL browser login",
-        "description": "The login cannot be transferred automatically from your browser because Home Assistant runs in a Docker container. Open the link in Chrome and sign in to DHL. If a blank page appears afterwards, press F12 and open “Network”. Enable “Preserve log”, repeat the login, and select the red “login?code=...” request. Under “Headers”, copy the complete value of “Location”. It must start with dhllogin://. Paste the complete Location URL here and click Submit.\\n\\nDHL login URL:\\n{dhl_auth_url}",
+        "description": "The login cannot be transferred automatically from your browser because Home Assistant runs in a Docker container. Open the link in Chrome and sign in to DHL. If a blank page appears afterwards, press F12 and open “Network”. Enable “Preserve log”, repeat the login, and select the red “login?code=...” request. Under “Headers”, copy the complete value of “Location”. It must start with dhllogin://. Paste the complete Location URL here and click Submit.\n\nDHL login URL:\n{dhl_auth_url}",
         "data": {
           "dhl_login_code": "Returned DHL browser URL"
         }
