@@ -85,7 +85,7 @@
   "entity": {
     "sensor": {
       "active_shipments": {
-        "name": "Aktive Sendungen"
+        "name": "Sendungen"
       },
       "delivered_shipments": {
         "name": "Zugestellte Sendungen"
