@@ -359,7 +359,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
         if not otp:
             return self._show_amazon_otp_form(
-                errors={"base": "amazon_otp_missing"}
+                errors={"base": "amazon_otp_required"}
             )
         if hasattr(self, "_reauth_entry"):
             self._reauth_data[CONF_AMAZON_OTP] = otp
