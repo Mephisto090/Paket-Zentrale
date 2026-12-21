@@ -50,6 +50,13 @@
         "data": {
           "dhl_login_code": "Zurückgegebene DHL-Browser-URL"
         }
+      },
+      "amazon_totp": {
+        "title": "Amazon-OTP bestätigen",
+        "description": "Kopiere den angezeigten OTP auf die Amazon-Seite, um die Einrichtung des Authentifikators zu bestätigen. Der Code ändert sich alle 30 Sekunden. Bestätige ihn bei Amazon und klicke danach hier auf OK. Der OTP wird nicht gespeichert.",
+        "data": {
+          "amazon_otp": "Aktueller Amazon-OTP"
+        }
       }
     },
     "abort": {
@@ -59,7 +66,8 @@
     },
     "error": {
       "invalid_dhl_code": "Die URL muss mit dhllogin:// beginnen.",
-      "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt."
+      "dhl_client_id_required": "Für den geführten DHL-Login wird eine eigene gültige DHL-OAuth-Client-ID benötigt.",
+      "invalid_amazon_totp_secret": "Der Amazon-Authentifikator-Schlüssel ist ungültig."
     }
   },
   "options": {
