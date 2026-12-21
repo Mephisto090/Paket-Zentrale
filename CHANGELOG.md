@@ -14,6 +14,7 @@
 - Keep the central shipment list as the detailed overview entity.
 - Track authentication failures explicitly for connection status and diagnostics.
 - Provide English entity names with German translations.
+- Allow the first Amazon login attempt without an OTP value; request the code only after Amazon sends it.
 
 ## [0.1.40] - 2026-12-21
 
