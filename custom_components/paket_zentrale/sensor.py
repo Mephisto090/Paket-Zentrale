@@ -35,6 +35,8 @@ from .const import (
     STATUS_DELIVERED,
     STATUS_OUT_FOR_DELIVERY,
     STATUS_PROBLEM,
+    STATUS_RETURNED,
+    STATUS_RETURNING,
 )
 from .coordinator import PaketZentraleCoordinator
 
@@ -47,6 +49,11 @@ async def async_setup_entry(
 
     entities: list[SensorEntity] = [
         _ActiveShipmentsSensor(coordinator, entry),
+        _ActiveCountSensor(coordinator, entry),
+        _ReturnShipmentsSensor(coordinator, entry),
+        _ArchivedShipmentsSensor(coordinator, entry),
+        _StatusSummarySensor(coordinator, entry),
+        _ConnectionStatusSensor(coordinator, entry),
         _CountSensor(coordinator, entry, "delivered_shipments", STATUS_DELIVERED),
         _CountSensor(
             coordinator,
@@ -140,6 +147,112 @@ class _ActiveShipmentsSensor(_Base):
             ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time,
             "provider_error": self.coordinator.provider_error,
         }
+
+
+class _ActiveCountSensor(_Base):
+    _attr_translation_key = "active_shipments_count"
+    _attr_icon = "mdi:package-variant"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_active_count"
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.registry.active())
+
+
+class _ReturnShipmentsSensor(_Base):
+    _attr_translation_key = "return_shipments"
+    _attr_icon = "mdi:package-return"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_return_shipments"
+
+    @property
+    def native_value(self) -> int:
+        return sum(
+            1
+            for parcel in self.coordinator.registry.all()
+            if not parcel.get("archived", False)
+            and (
+                parcel.get("status") in {STATUS_RETURNING, STATUS_RETURNED}
+                or parcel.get("return_status") not in (None, "")
+            )
+        )
+
+
+class _ArchivedShipmentsSensor(_Base):
+    _attr_translation_key = "archived_shipments"
+    _attr_icon = "mdi:archive"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_archived_shipments"
+
+    @property
+    def native_value(self) -> int:
+        return sum(
+            1 for parcel in self.coordinator.registry.all()
+            if parcel.get("archived", False)
+        )
+
+
+class _StatusSummarySensor(_Base):
+    _attr_translation_key = "status_summary"
+    _attr_icon = "mdi:chart-box-outline"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_status_summary"
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.registry.visible())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        visible = self.coordinator.registry.visible()
+        counts = Counter(parcel.get("status", "unknown") for parcel in visible)
+        return {
+            "status_counts": dict(counts),
+            "active_count": len(self.coordinator.registry.active()),
+            "return_count": sum(
+                1
+                for parcel in visible
+                if parcel.get("status") in {STATUS_RETURNING, STATUS_RETURNED}
+                or parcel.get("return_status") not in (None, "")
+            ),
+            "archived_count": sum(
+                1 for parcel in self.coordinator.registry.all()
+                if parcel.get("archived", False)
+            ),
+        }
+
+
+class _ConnectionStatusSensor(_Base):
+    _attr_translation_key = "connection_status"
+    _attr_icon = "mdi:lan-connect"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_connection_status"
+
+    @property
+    def native_value(self) -> str:
+        if self.coordinator.authentication_required:
+            return "reauth_required"
+        if self.coordinator.provider_error:
+            return "error"
+        if self.coordinator.last_update_success_time:
+            return "connected"
+        return "unknown"
 
 
 class _CountSensor(_Base):
