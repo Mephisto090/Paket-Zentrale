@@ -33,7 +33,7 @@ DHL_PRIVATE_CODE_VERIFIER: Final = "zmVs5AKfGvv45a9aUvuOid9a_erOirp7XL1sn9kWT_o"
 DEFAULT_POLL_INTERVAL: Final = 60
 DEFAULT_ARCHIVE_DAYS: Final = 30
 
-PROVIDERS: Final = ("dhl", "amazon", "dpd", "gls", "hermes", "ups")
+PROVIDERS: Final = ("dhl", "amazon")
 PROVIDER_LABELS: Final = {
     "dhl": "DHL",
     "amazon": "Amazon",
