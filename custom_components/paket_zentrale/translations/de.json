@@ -111,6 +111,11 @@
         "name": "Abrufintervall"
       }
     },
+    "button": {
+      "update_now": {
+        "name": "Jetzt aktualisieren"
+      }
+    },
     "binary_sensor": {
       "authentication": {
         "name": "Anmeldung"
