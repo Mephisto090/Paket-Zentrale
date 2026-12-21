@@ -172,7 +172,10 @@ def normalize_status(text: str | None) -> tuple[str, str]:
         return STATUS_IN_TRANSIT, "In transit"
     if any(word in normalized for word in ("angekündigt", "vorbereitet", "elektronisch", "auftragsdaten")):
         return STATUS_PREPARING, "Preparing"
-    return STATUS_UNKNOWN, text or "Unknown"
+    # DHL frequently introduces new localized status texts. Treat a
+    # non-empty shipment status as in transit until a more specific mapping
+    # is known, instead of exposing an unusable "unknown" state.
+    return STATUS_IN_TRANSIT, text or "In transit"
 
 
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
