@@ -175,7 +175,10 @@ def normalize_status(text: str | None) -> tuple[str, str]:
     # DHL frequently introduces new localized status texts. Treat a
     # non-empty shipment status as in transit until a more specific mapping
     # is known, instead of exposing an unusable "unknown" state.
-    return STATUS_IN_TRANSIT, text or "In transit"
+    fallback_text = (text or "").strip()
+    if fallback_text.casefold() in {"", "unknown", "unbekannt"}:
+        fallback_text = "In transit"
+    return STATUS_IN_TRANSIT, fallback_text
 
 
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
