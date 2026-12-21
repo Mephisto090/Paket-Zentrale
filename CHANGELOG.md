@@ -11,6 +11,7 @@
 
 - Make it visible whether Amazon reached the login page, submitted credentials, requested OTP, detected CAPTCHA, rejected the login, or created a session.
 - Keep passwords, OTPs, cookies, tokens, and raw Amazon HTML out of diagnostics and logs.
+- Fix the Home Assistant options flow crash caused by assigning to the read-only `config_entry` property.
 
 ## [0.1.41] - 2026-12-21
 
