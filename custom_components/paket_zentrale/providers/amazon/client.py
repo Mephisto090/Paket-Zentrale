@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from aiohttp import ClientResponseError, ClientSession
 
 from ...models import Parcel
 from ..base import ProviderAuthError, ProviderUnavailable
 from .auth import AmazonAuth, AmazonSession
 from .parser import detect_auth_state, parse_orders
+
+LOGGER = logging.getLogger(__name__)
 
 ORDER_HISTORY = "/gp/css/order-history?ref_=nav_orders_first"
 
@@ -21,6 +24,8 @@ class AmazonClient:
     async def async_fetch(self, http: ClientSession, otp: str | None = None) -> list[Parcel]:
         result: list[Parcel] = []
         for store in self.stores:
+            if self.auth.debug:
+                LOGGER.warning("Amazon debug: fetch_started store=%s", store)
             session = await self.auth.async_ensure_session(http, store, otp=otp)
             headers = {"Accept": "text/html", "Accept-Language": "de-DE,de;q=0.9"}
             if session.header():
@@ -32,12 +37,20 @@ class AmazonClient:
                     response.raise_for_status()
                     html = await response.text()
                 state = detect_auth_state(html)
+                if self.auth.debug:
+                    LOGGER.warning(
+                        "Amazon debug: order_history_received store=%s auth_state=%s",
+                        store,
+                        state or "authenticated",
+                    )
                 if state == "captcha":
                     raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
                 if state in {"login_required", "otp_required"}:
                     # A persisted Amazon cookie can expire independently of
                     # the Home Assistant entry. Clear only that provider
                     # session and retry once with the saved credentials/TOTP.
+                    if self.auth.debug:
+                        LOGGER.warning("Amazon debug: session_expired_retry store=%s", store)
                     self.auth.session = AmazonSession({})
                     session = await self.auth.async_ensure_session(
                         http, store, otp=otp
