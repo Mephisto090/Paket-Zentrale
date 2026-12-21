@@ -206,7 +206,7 @@ class AmazonAuth:
         )
         return verify_form, verify_url
 
-    async def _submit_otp(self, http: ClientSession, otp: str) -> AmazonSession:
+    async def async_submit_pending_otp(self, http: ClientSession, otp: str) -> AmazonSession:
         if not self._pending_otp:
             raise ProviderAuthError("Amazon OTP session is no longer available")
         pending = self._pending_otp
@@ -394,7 +394,7 @@ class AmazonAuth:
                     raise ProviderAuthError(
                         "Amazon OTP or 2SV code required; re-authentication needed"
                     )
-                return await self._submit_otp(http, otp)
+                return await self.async_submit_pending_otp(http, otp)
 
             if state == "login_required":
                 self.auth_stage = "login_rejected"
