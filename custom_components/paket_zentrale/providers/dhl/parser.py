@@ -8,6 +8,7 @@ from typing import Any
 from ...const import (
     STATUS_DELIVERED,
     STATUS_IN_TRANSIT,
+    STATUS_ORDERED,
     STATUS_OUT_FOR_DELIVERY,
     STATUS_PREPARING,
     STATUS_PROBLEM,
@@ -189,6 +190,21 @@ def normalize_status(text: str | None) -> tuple[str, str]:
     return STATUS_IN_TRANSIT, fallback_text
 
 
+def _is_archived(data: dict[str, Any]) -> bool:
+    """Return whether DHL places an entry in its archived shipment list."""
+    info = data.get("sendungsinfo") if isinstance(data.get("sendungsinfo"), dict) else {}
+    for container in (data, info):
+        value = _value(
+            container,
+            ("sendungsliste",),
+            ("shipmentList",),
+            ("list",),
+        )
+        if isinstance(value, str) and value.casefold() in {"archiviert", "archived"}:
+            return True
+    return False
+
+
 def _events(data: dict[str, Any]) -> list[ParcelEvent]:
     """Read DHL events from nested sendungsverlauf structures."""
     candidates: list[dict[str, Any]] = []
@@ -306,6 +322,18 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
             last = history[-1]
             status, status_text = normalize_status(last.text)
         else:
+            if _is_archived(item):
+                # DHL can retain a shipment in the archive after removing
+                # its detailed tracking events. An archived entry without an
+                # explicit return status is a completed delivery, not transit.
+                if status in {
+                    STATUS_ORDERED,
+                    STATUS_PREPARING,
+                    STATUS_IN_TRANSIT,
+                    STATUS_UNKNOWN,
+                }:
+                    status = STATUS_DELIVERED
+                    status_text = "Delivered"
             history = [
                 ParcelEvent(
                     timestamp=None,
