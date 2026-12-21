@@ -106,6 +106,11 @@
         "name": "Shipment"
       }
     },
+    "number": {
+      "poll_interval": {
+        "name": "Polling interval"
+      }
+    },
     "binary_sensor": {
       "authentication": {
         "name": "Authentication"
