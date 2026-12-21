@@ -132,7 +132,7 @@ class AmazonAuth:
 
     @staticmethod
     def _is_two_step(html: str) -> bool:
-        return not re.search(r"<input[^>]+type=["']password["']", html, re.I)
+        return not re.search(r"<input[^>]+type=[\"\']password[\"\']", html, re.I)
 
     async def _post_form(
         self,
