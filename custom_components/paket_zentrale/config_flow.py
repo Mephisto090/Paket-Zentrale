@@ -337,9 +337,17 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._provider == "dhl":
             return await self.async_step_dhl_browser(user_input)
         data = dict(self._reauth_entry.data)
-        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_TOKEN, CONF_AMAZON_TOTP_SECRET, CONF_AMAZON_STORES):
+        # Re-authentication must discard only the old Amazon session. Keep
+        # username, password, marketplace, and the saved 2FA secret unless
+        # the user explicitly enters a replacement value.
+        data.pop(CONF_TOKEN, None)
+        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
             if user_input.get(key):
                 data[key] = user_input[key]
+        if user_input.get(CONF_AMAZON_TOTP_SECRET):
+            data[CONF_AMAZON_TOTP_SECRET] = user_input[CONF_AMAZON_TOTP_SECRET]
+        if user_input.get(CONF_TOKEN):
+            data[CONF_TOKEN] = user_input[CONF_TOKEN]
         self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
         return self.async_abort(reason="reauth_successful")
 
