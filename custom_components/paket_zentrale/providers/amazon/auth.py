@@ -16,7 +16,7 @@ from urllib.parse import urlencode, urljoin
 from aiohttp import ClientResponseError, ClientSession
 
 from ..base import ProviderAuthError, ProviderUnavailable
-from .parser import detect_auth_state
+from .parser import detect_auth_challenge, detect_auth_state
 from ...amazon_flow import generate_totp
 
 
@@ -108,6 +108,7 @@ class AmazonAuth:
         self.totp_secret = totp_secret
         # Secret-free diagnostic stage for Home Assistant entities/logs.
         self.auth_stage = "idle"
+        self.auth_challenge = "unknown"
 
     @staticmethod
     def _headers(
@@ -271,6 +272,7 @@ class AmazonAuth:
                 http, action, form, base
             )
 
+            self.auth_challenge = detect_auth_challenge(html)
             state = detect_auth_state(html)
             if state == "captcha":
                 self.auth_stage = "captcha_required"
@@ -319,6 +321,7 @@ class AmazonAuth:
                 html, _ = await self._post_form(
                     http, verify_url, verify_form, base
                 )
+                self.auth_challenge = detect_auth_challenge(html)
                 state = detect_auth_state(html)
                 if state == "captcha":
                     self.auth_stage = "captcha_required"
