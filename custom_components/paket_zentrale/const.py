@@ -60,6 +60,8 @@ ACTIVE_STATUSES: Final = frozenset(
         STATUS_OUT_FOR_DELIVERY,
         STATUS_PROBLEM,
         STATUS_RETURNING,
+        # Keep shipments visible while a provider-specific status is being normalized.
+        STATUS_UNKNOWN,
     }
 )
 
