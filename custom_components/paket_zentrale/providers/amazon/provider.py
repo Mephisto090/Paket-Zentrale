@@ -33,6 +33,11 @@ class AmazonProvider(ProviderClient):
         return await AmazonClient(self.auth, self._stores(), self.config.get("account_name")).async_fetch(session, otp=self.config.get(CONF_AMAZON_OTP))
 
     @property
+    @property
+    def auth_challenge(self) -> str:
+        """Return the last safe Amazon challenge classification."""
+        return getattr(getattr(self, "auth", None), "auth_challenge", "unknown")
+
     def auth_stage(self) -> str:
         """Return the last secret-free Amazon authentication stage."""
         return getattr(getattr(self, "auth", None), "auth_stage", "idle")
