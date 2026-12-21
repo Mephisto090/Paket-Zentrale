@@ -39,8 +39,26 @@ class ParcelRegistry:
         for parcel in parcels:
             previous = self._parcels.get(parcel.identity)
             snapshot = parcel.as_dict(include_secret=True)
-            if previous and previous.get("history") and not parcel.history:
+
+            # DHL can keep an old shipment in the account list while returning
+            # no detail history. Never let that empty snapshot resurrect an
+            # already delivered or returned/archived shipment.
+            terminal_statuses = {STATUS_DELIVERED, STATUS_RETURNED}
+            previous_status = previous.get("status") if previous else None
+            if previous and (
+                previous.get("archived", False)
+                or (
+                    previous_status in terminal_statuses
+                    and (
+                        not parcel.history
+                        or parcel.status not in terminal_statuses
+                    )
+                )
+            ):
+                snapshot = dict(previous)
+            elif previous and previous.get("history") and not parcel.history:
                 snapshot["history"] = previous["history"]
+
             self._parcels[parcel.identity] = snapshot
             result.append(parcel)
         return result
