@@ -143,7 +143,15 @@ def normalize_status(text: str | None) -> tuple[str, str]:
     normalized = (text or "").casefold()
     if any(
         word in normalized
-        for word in ("zugestellt", "zustellung erfolgreich", "delivery successful", "delivered")
+        for word in (
+            "zugestellt",
+            "zustellung erfolgreich",
+            "delivery successful",
+            "delivered",
+            "abholung in der filiale ist erfolgt",
+            "sendung abgeholt",
+            "empfänger hat die sendung",
+        )
     ):
         return STATUS_DELIVERED, "Delivered"
     if any(
@@ -292,7 +300,16 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
         text = _find_status_text(item, info, details) or "Unknown"
         status, status_text = normalize_status(text)
         history = _events(item)
-        last = history[-1] if history else None
+        if not history:
+            history = [
+                ParcelEvent(
+                    timestamp=None,
+                    status=status,
+                    text=status_text,
+                    location=None,
+                )
+            ]
+        last = history[-1]
         result.append(
             Parcel(
                 provider="dhl",
@@ -314,8 +331,8 @@ def parse_shipments(payload: Any, account: str | None = None) -> list[Parcel]:
                     ("bezeichnung",),
                     ("sendungsname",),
                 ) or _value(
-                    item, ("sendungsdetails", "sendungsname"),
-                ),
+                    details, ("description",), ("name",), ("bezeichnung",), ("sendungsname",)
+                ) or str(tracking),
                 status=status,
                 status_text=status_text,
                 location=last.location
