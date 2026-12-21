@@ -75,6 +75,29 @@
     "sensor": {
       "active_shipments": {
         "name": "Aktive Sendungen"
+      },
+      "delivered_shipments": {
+        "name": "Zugestellte Sendungen"
+      },
+      "out_for_delivery_shipments": {
+        "name": "Sendungen in Zustellung"
+      },
+      "problem_shipments": {
+        "name": "Problematische Sendungen"
+      },
+      "last_successful_sync": {
+        "name": "Letzte erfolgreiche Synchronisierung"
+      },
+      "provider_error": {
+        "name": "Anbieterfehler"
+      },
+      "shipment": {
+        "name": "Sendung"
+      }
+    },
+    "binary_sensor": {
+      "authentication": {
+        "name": "Anmeldung"
       }
     }
   }
