@@ -96,7 +96,7 @@ class _ActiveShipmentsSensor(_Base):
 
     @property
     def unique_id(self) -> str:
-        return f"{self._entry.entry_id}_active_shipments"
+        return f"{self._entry.entry_id}_summary"
 
     @property
     def native_value(self) -> int:
