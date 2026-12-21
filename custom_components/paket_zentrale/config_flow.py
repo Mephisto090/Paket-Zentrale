@@ -206,6 +206,12 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_dhl_browser()
 
         self._amazon_data = dict(user_input)
+        if (
+            self._amazon_data.get(CONF_TOKEN)
+            and not self._amazon_data.get(CONF_USERNAME)
+            and not self._amazon_data.get(CONF_PASSWORD)
+        ):
+            return await self._async_create_entry(self._amazon_data)
         return await self._async_amazon_login()
 
     async def _async_amazon_login(self, otp: str | None = None, reauth: bool = False):
