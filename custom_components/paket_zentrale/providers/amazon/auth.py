@@ -12,7 +12,7 @@ import logging
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 from aiohttp import ClientResponseError, ClientSession
 
@@ -22,6 +22,38 @@ from ...amazon_flow import generate_totp
 
 LOGGER = logging.getLogger(__name__)
 
+_SENSITIVE_FIELD_MARKERS = (
+    "password",
+    "passwd",
+    "pass",
+    "otp",
+    "code",
+    "token",
+    "cookie",
+    "secret",
+    "session",
+    "challenge",
+    "csrf",
+    "assertion",
+    "email",
+    "username",
+    "login",
+)
+
+def _masked_value(name: str, value: object) -> str:
+    """Mask sensitive form values while keeping safe values useful for debugging."""
+    if value is None:
+        return "<none>"
+    text = str(value).replace("\n", "\\n").replace("\r", "\\r")
+    if any(marker in name.casefold() for marker in _SENSITIVE_FIELD_MARKERS):
+        return "********"
+    if len(text) > 160:
+        return f"{text[:157]}..."
+    return text
+
+def _safe_query_keys(url: str) -> list[str]:
+    """Return only query parameter names, never query values."""
+    return sorted({key for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True)})
 
 def _amazon_base_url(store: str) -> str:
     """Return Amazon's canonical web host for the configured marketplace."""
@@ -123,21 +155,35 @@ class AmazonAuth:
             LOGGER.warning("Amazon debug: %s %s", event, details)
 
     def _trace_http(self, event: str, response, html: str) -> None:
-        """Log HTTP metadata without query strings, headers, or response data."""
+        """Log HTTP metadata without query values, headers, or response data."""
+        response_url = str(response.url)
         self._trace(
             event,
             status=response.status,
-            path=urlsplit(str(response.url)).path,
+            path=urlsplit(response_url).path,
+            query_keys=_safe_query_keys(response_url),
             body_chars=len(html),
         )
 
-    def _trace_form(self, event: str, action: str, form: dict[str, str]) -> None:
-        """Log form shape only; never log field values."""
+    def _trace_form(
+        self,
+        event: str,
+        action: str,
+        form: dict[str, str],
+        *,
+        include_values: bool = True,
+    ) -> None:
+        """Log form keys and masked values, never secrets in clear text."""
+        fields = {
+            name: _masked_value(name, value)
+            for name, value in sorted(form.items())[:60]
+        }
         self._trace(
             event,
             action_path=urlsplit(action).path,
+            action_query_keys=_safe_query_keys(action),
             field_count=len(form),
-            fields=sorted(form)[:40],
+            fields=fields if include_values else sorted(form)[:60],
         )
 
     @staticmethod
@@ -192,6 +238,7 @@ class AmazonAuth:
             headers["Cookie"] = "; ".join(
                 f"{key}={value}" for key, value in cookies.items()
             )
+        self._trace_form("form_request", url, form)
         async with http.post(
             url,
             data=form,
@@ -345,6 +392,12 @@ class AmazonAuth:
         )
 
         try:
+            self._trace(
+                "sign_in_request",
+                method="GET",
+                path=urlsplit(sign_in).path,
+                query_keys=_safe_query_keys(sign_in),
+            )
             async with http.get(
                 sign_in,
                 headers=self._headers(base),
