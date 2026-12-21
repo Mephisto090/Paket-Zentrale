@@ -100,15 +100,28 @@ def detect_auth_state(html: str) -> str | None:
     ):
         return "captcha"
     otp_markers = (
-        "auth-mfa-otpcode", "auth-mfa-otp", "otpcode",
-        "verification-code", "verification code", "bestätigungscode",
-        "einmalpasswort", "einmalcode", "one-time password",
+        "auth-mfa", "auth-mfa-otpcode", "auth-mfa-otp", "otpcode",
+        "verification-code", "verification code", "verification required",
+        "bestätigungscode", "sicherheitscode", "einmalpasswort",
+        "einmalcode", "einmal-k code", "one-time password", "one time password",
         "two-step verification", "2-step verification",
         "2-schritt-verifizierung", "zweistufige verifizierung",
-        "transactionapproval", "verify your identity",
+        "transactionapproval", "verify your identity", "confirm your identity",
     )
     if any(marker in value for marker in otp_markers):
         return "otp_required"
+    # Amazon has several regional MFA templates that expose only an input
+    # field and no stable text marker. Treat a verification/code field on an
+    # authentication page as an OTP challenge, but do not classify normal
+    # order pages as MFA.
+    if "ap/signin" in value or "auth-workflow" in value:
+        if re.search(
+            r'<(?:input|form)[^>]+(?:name|id)=["\'][^"\']*'
+            r'(?:otp|verification|security.?code|auth-mfa|transactionapproval)',
+            value,
+            re.I,
+        ):
+            return "otp_required"
     # Amazon's order page uses this marker when the session has been
     # redirected into the authentication workflow. It is not necessarily
     # accompanied by the classic /ap/signin form.
