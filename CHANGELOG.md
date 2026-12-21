@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.40] - 2026-12-21
+
+### Added
+
+- Add a dedicated Amazon one-time password step for SMS or other verification codes.
+- Pass the entered Amazon OTP into the authentication request.
+
+### Security
+
+- Use the Amazon OTP only for the current login attempt.
+- Remove the OTP from the saved Home Assistant config entry after startup.
+- Do not expose the OTP in logs or diagnostics.
+
 ## [0.1.39] - 2026-12-21
 
 ### Fixed
