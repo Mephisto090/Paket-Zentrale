@@ -12,7 +12,7 @@ import logging
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from aiohttp import ClientResponseError, ClientSession
 
@@ -122,6 +122,24 @@ class AmazonAuth:
         if self.debug:
             LOGGER.warning("Amazon debug: %s %s", event, details)
 
+    def _trace_http(self, event: str, response, html: str) -> None:
+        """Log HTTP metadata without query strings, headers, or response data."""
+        self._trace(
+            event,
+            status=response.status,
+            path=urlsplit(str(response.url)).path,
+            body_chars=len(html),
+        )
+
+    def _trace_form(self, event: str, action: str, form: dict[str, str]) -> None:
+        """Log form shape only; never log field values."""
+        self._trace(
+            event,
+            action_path=urlsplit(action).path,
+            field_count=len(form),
+            fields=sorted(form)[:40],
+        )
+
     @staticmethod
     def _headers(
         base: str,
@@ -180,7 +198,9 @@ class AmazonAuth:
             headers=headers,
         ) as response:
             response.raise_for_status()
-            return await response.text(), str(response.url)
+            html = await response.text()
+            self._trace_http("form_response", response, html)
+            return html, str(response.url)
 
     @staticmethod
     def _cookies(http: ClientSession, base: str) -> dict[str, str]:
@@ -240,6 +260,11 @@ class AmazonAuth:
         )
         self.auth_challenge = detect_auth_challenge(html)
         state = detect_auth_state(html)
+        self._trace(
+            "post_otp_state",
+            state=state or "authenticated",
+            challenge=self.auth_challenge,
+        )
         if state == "captcha":
             self.auth_stage = "captcha_required"
             raise ProviderUnavailable("Amazon CAPTCHA detected; manual sign-in required")
@@ -250,6 +275,7 @@ class AmazonAuth:
         if not cookies:
             raise ProviderAuthError("Amazon sign-in returned no session")
         self._pending_otp = None
+        self._trace("session_cookie_received", cookie_count=len(cookies))
         self.session = AmazonSession(cookies)
         self.auth_stage = "session_created"
         self._trace("session_created")
@@ -325,9 +351,11 @@ class AmazonAuth:
             ) as response:
                 response.raise_for_status()
                 html = await response.text()
+                self._trace_http("sign_in_response", response, html)
                 self.auth_stage = "sign_in_page_received"
                 self._trace("sign_in_page_received")
                 action, form = self._form(html, sign_in)
+                self._trace_form("sign_in_form_parsed", action, form)
 
             # Amazon sometimes asks the mobile app/browser to acknowledge an
             # untrusted-app warning before showing the actual sign-in form.
@@ -341,6 +369,7 @@ class AmazonAuth:
                     http, action, form, base
                 )
                 action, form = self._form(html, response_url)
+                self._trace_form("checkpoint_form_parsed", action, form)
 
             # New Amazon accounts may use a separate unified email claim page.
             if (
@@ -362,6 +391,7 @@ class AmazonAuth:
                     http, action, form, base
                 )
                 action, form = self._form(html, response_url)
+                self._trace_form("email_form_parsed", action, form)
 
             # Support both Amazon's email-only two-step page and the older
             # email/password page. Preserve every hidden field in either case.
@@ -371,6 +401,7 @@ class AmazonAuth:
                     http, action, form, base
                 )
                 action, form = self._form(html, response_url)
+                self._trace_form("password_form_parsed", action, form)
 
             form.pop("=", None)
             form.pop("undefined", None)
@@ -387,6 +418,11 @@ class AmazonAuth:
 
             self.auth_challenge = detect_auth_challenge(html)
             state = detect_auth_state(html)
+            self._trace(
+                "post_credentials_state",
+                state=state or "authenticated",
+                challenge=self.auth_challenge,
+            )
             if state == "captcha":
                 self.auth_stage = "captcha_required"
                 raise ProviderUnavailable(
@@ -403,6 +439,11 @@ class AmazonAuth:
                     "form": dict(verify_form),
                     "cookies": self._cookies(http, base),
                 }
+                self._trace_form("otp_form_saved", verify_url, verify_form)
+                self._trace(
+                    "otp_context_saved",
+                    cookie_count=len(self._pending_otp["cookies"]),
+                )
                 if not otp and self.totp_secret:
                     try:
                         otp = generate_totp(self.totp_secret)
@@ -427,12 +468,15 @@ class AmazonAuth:
             if not cookies:
                 raise ProviderAuthError("Amazon sign-in returned no session")
 
+            self._trace("session_cookie_received", cookie_count=len(cookies))
             self.session = AmazonSession(cookies)
             self.auth_stage = "session_created"
+            self._trace("session_created")
             return self.session
         except (ProviderAuthError, ProviderUnavailable):
             raise
         except ClientResponseError as err:
+            self._trace("http_error", exception=type(err).__name__, status=err.status)
             self.auth_stage = "provider_unavailable"
             status = f" HTTP {err.status}" if err.status else ""
             raise ProviderUnavailable(
