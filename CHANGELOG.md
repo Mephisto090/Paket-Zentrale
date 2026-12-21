@@ -10,6 +10,8 @@
 ## Unreleased
 
 ### Added
+- Added optional safe DHL debug logging with response-shape and count-only diagnostics.
+### Added
 - Added optional local Amazon TOTP generation from a user-provided Base32 authenticator secret.
 - Kept the Amazon TOTP secret out of logs and diagnostics.
 
