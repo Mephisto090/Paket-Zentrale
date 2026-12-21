@@ -50,6 +50,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         provider_class = PROVIDER_CLASSES[self.provider_name]
         self.provider_error: str | None = None
         self.authentication_required = False
+        self.provider_auth_stage = "idle"
         self.last_update_success_time: str | None = None
         self.provider_status_counts: dict[str, int] = {}
         self.registry_status_counts: dict[str, int] = {}
@@ -86,20 +87,25 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
                 parcels = await self.provider.async_fetch(session)
         except ProviderAuthError as err:
+            self._capture_provider_auth_stage()
             self.authentication_required = True
             self._persist_provider_session()
             raise ConfigEntryAuthFailed(str(err)) from err
         except ProviderUnavailable as err:
+            self._capture_provider_auth_stage()
             self._persist_provider_session()
             self.provider_error = str(err)
             return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
+            self._capture_provider_auth_stage()
             self._persist_provider_session()
             raise UpdateFailed("Provider is currently unavailable") from err
         except ProviderError as err:
+            self._capture_provider_auth_stage()
             self._persist_provider_session()
             raise UpdateFailed(str(err)) from err
 
+        self._capture_provider_auth_stage()
         self._persist_provider_session()
         self.provider_error = None
         self.authentication_required = False
@@ -121,6 +127,12 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         # successfully. Status-specific count sensors still expose active,
         # delivered, problem, and out-for-delivery totals separately.
         return self.registry.visible()
+
+    def _capture_provider_auth_stage(self) -> None:
+        """Capture a provider's redacted authentication stage for diagnostics."""
+        self.provider_auth_stage = getattr(
+            self.provider, "auth_stage", self.provider_auth_stage
+        )
 
     def _persist_provider_session(self) -> None:
         """Persist rotated provider tokens even when a later fetch step fails."""
