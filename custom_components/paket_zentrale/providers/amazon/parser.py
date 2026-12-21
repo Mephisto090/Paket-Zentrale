@@ -109,6 +109,11 @@ def detect_auth_state(html: str) -> str | None:
     )
     if any(marker in value for marker in otp_markers):
         return "otp_required"
+    # Amazon's order page uses this marker when the session has been
+    # redirected into the authentication workflow. It is not necessarily
+    # accompanied by the classic /ap/signin form.
+    if "auth-workflow" in value or ("ap/signin" in value and "order-card" not in value):
+        return "login_required"
     if re.search(
         r'<(?:form|input)[^>]+(?:action=["\'][^"\']*/ap/signin|'
         r'id=["\'](?:ap_signin|sign-in|signin)[^"\']*|'
