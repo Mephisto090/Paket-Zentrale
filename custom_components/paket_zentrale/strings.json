@@ -108,7 +108,7 @@
     },
     "number": {
       "poll_interval": {
-        "name": "Polling interval"
+        "name": "Polling interval (minutes)"
       }
     },
     "button": {
