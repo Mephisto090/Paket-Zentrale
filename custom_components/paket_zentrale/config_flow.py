@@ -10,6 +10,7 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_AMAZON_STORES,
     CONF_AMAZON_TOTP_SECRET,
+    CONF_AMAZON_OTP,
     CONF_DHL_CLIENT_ID,
     CONF_DHL_CLIENT_SECRET,
     CONF_DHL_CODE_VERIFIER,
@@ -195,7 +196,36 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             return await self.async_step_dhl_browser()
 
-        return await self._async_create_entry(user_input)
+        self._amazon_data = dict(user_input)
+        if self._amazon_data.get(CONF_AMAZON_TOTP_SECRET):
+            return await self.async_step_amazon_totp()
+        return await self._async_create_entry(self._amazon_data)
+
+    async def async_step_amazon_totp(self, user_input=None):
+        """Show the current Amazon OTP for authenticator activation."""
+        from .amazon_flow import generate_totp
+
+        secret = self._amazon_data.get(CONF_AMAZON_TOTP_SECRET, "")
+        try:
+            otp = generate_totp(secret)
+        except (ValueError, TypeError):
+            return self.async_show_form(
+                step_id="amazon_totp",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_AMAZON_OTP): vol.All(str, vol.Length(min=6, max=6))}
+                ),
+                errors={"base": "invalid_amazon_totp_secret"},
+                description_placeholders={"amazon_otp": "------"},
+            )
+        if user_input is None:
+            return self.async_show_form(
+                step_id="amazon_totp",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_AMAZON_OTP, default=otp): vol.All(str, vol.Length(min=6, max=6))}
+                ),
+                description_placeholders={"amazon_otp": otp},
+            )
+        return await self._async_create_entry(self._amazon_data)
 
     async def async_step_dhl_browser(self, user_input=None):
         if user_input is None:
