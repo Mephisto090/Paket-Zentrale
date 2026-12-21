@@ -252,12 +252,21 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data.get(CONF_PASSWORD, ""),
             data.get(CONF_AMAZON_TOTP_SECRET),
         )
+        pending_otp = getattr(self, "_amazon_pending_otp", None)
+        if pending_otp and otp:
+            auth.restore_pending_otp(pending_otp)
         try:
             timeout = aiohttp.ClientTimeout(total=60)
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
-                session = await auth.async_ensure_session(http, store, otp=otp)
+                if pending_otp and otp:
+                    session = await auth.async_submit_pending_otp(http, otp)
+                else:
+                    session = await auth.async_ensure_session(http, store, otp=otp)
         except ProviderAuthError as err:
             self._amazon_challenge = getattr(auth, "auth_challenge", "Amazon verification")
+            pending = auth.pending_otp_data()
+            if pending:
+                self._amazon_pending_otp = pending
             message = str(err).casefold()
             if (
                 auth.auth_stage in {"otp_requested", "otp_rejected"}
@@ -305,6 +314,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         data[CONF_TOKEN] = json.dumps(session.as_dict())
         data.pop(CONF_AMAZON_OTP, None)
+        self._amazon_pending_otp = None
         if reauth:
             self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
             return self.async_abort(reason="reauth_successful")
@@ -364,6 +374,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self._show_amazon_otp_form()
         if user_input.get(CONF_AMAZON_OTP_NOT_RECEIVED):
+            self._amazon_pending_otp = None
             if hasattr(self, "_reauth_entry"):
                 return self._show_amazon_reauth_form(
                     errors={"base": "amazon_otp_not_received"}
