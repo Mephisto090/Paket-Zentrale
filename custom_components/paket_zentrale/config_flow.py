@@ -253,7 +253,13 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 session = await auth.async_ensure_session(http, store, otp=otp)
         except ProviderAuthError as err:
             message = str(err).casefold()
-            if "otp" in message or "2sv" in message or "verification" in message:
+            if (
+                auth.auth_stage in {"otp_requested", "otp_rejected"}
+                or "otp" in message
+                or "2sv" in message
+                or "verification" in message
+                or "sicherheitscode" in message
+            ):
                 return self._show_amazon_otp_form(
                     errors={"base": "amazon_otp_required"}
                 )
@@ -330,6 +336,9 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(
                         str, vol.Length(max=256)
+                    ),
+                    vol.Optional(CONF_AMAZON_OTP, default=""): vol.Any(
+                        "", vol.All(str, vol.Length(min=4, max=32))
                     ),
                 }
             ),
@@ -476,7 +485,13 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._reauth_data[CONF_AMAZON_TOTP_SECRET] = user_input[
                 CONF_AMAZON_TOTP_SECRET
             ]
-        return await self.async_step_amazon_2fa_confirm()
+        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
+        if otp:
+            self._reauth_data[CONF_AMAZON_OTP] = otp
+        return await self._async_amazon_login(
+            otp=otp or None,
+            reauth=True,
+        )
 
     @staticmethod
     @callback
