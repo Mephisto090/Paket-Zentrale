@@ -239,21 +239,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except ProviderAuthError as err:
             message = str(err).casefold()
             if "otp" in message or "2sv" in message or "verification" in message:
-                if reauth:
-                    return self._show_amazon_reauth_form(
-                        otp_required=True,
-                        errors={"base": "amazon_otp_required"},
-                    )
-                return self.async_show_form(
-                    step_id="amazon_otp",
-                    data_schema=vol.Schema(
-                        {
-                            vol.Required(CONF_AMAZON_OTP): vol.All(
-                                str, vol.Length(min=4, max=32)
-                            )
-                        }
-                    ),
-                    errors={"base": "amazon_otp_required"},
+                return self._show_amazon_otp_form(
+                    errors={"base": "amazon_otp_required"}
                 )
             if reauth:
                 return self._show_amazon_reauth_form(
@@ -295,18 +282,25 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="reauth_successful")
         return await self._async_create_entry(data)
 
-    def _show_amazon_reauth_form(self, otp_required: bool = False, errors=None):
-        """Show the reauth form, making OTP mandatory after Amazon requests it."""
-        otp_field = (
-            vol.Required(CONF_AMAZON_OTP)
-            if otp_required
-            else vol.Optional(CONF_AMAZON_OTP, default="")
+    def _show_amazon_otp_form(self, errors=None):
+        """Ask for the one-time password sent by Amazon."""
+        return self.async_show_form(
+            step_id="amazon_otp",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_AMAZON_OTP): vol.All(
+                        str, vol.Length(min=4, max=32)
+                    )
+                }
+            ),
+            errors=errors or {},
+            description_placeholders={
+                "provider": PROVIDER_LABELS[self._provider],
+            },
         )
-        otp_validator = (
-            vol.All(str, vol.Length(min=4, max=32))
-            if otp_required
-            else vol.Any("", vol.All(str, vol.Length(min=4, max=32)))
-        )
+
+    def _show_amazon_reauth_form(self, errors=None):
+        """Show Amazon credentials for reauthentication."""
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema(
@@ -321,7 +315,6 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(
                         str, vol.Length(max=256)
                     ),
-                    otp_field: otp_validator,
                 }
             ),
             errors=errors or {},
@@ -334,17 +327,11 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_amazon_otp(self, user_input=None):
         """Continue the pending Amazon login with the received one-time password."""
         if user_input is None:
-            return self.async_show_form(
-                step_id="amazon_otp",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required(CONF_AMAZON_OTP): vol.All(
-                            str, vol.Length(min=4, max=32)
-                        )
-                    }
-                ),
-            )
+            return self._show_amazon_otp_form()
         otp = str(user_input[CONF_AMAZON_OTP]).strip()
+        if hasattr(self, "_reauth_entry"):
+            self._reauth_data[CONF_AMAZON_OTP] = otp
+            return await self._async_amazon_login(otp=otp, reauth=True)
         self._amazon_data[CONF_AMAZON_OTP] = otp
         return await self._async_amazon_login(otp=otp)
 
@@ -469,10 +456,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._reauth_data[CONF_AMAZON_TOTP_SECRET] = user_input[
                 CONF_AMAZON_TOTP_SECRET
             ]
-        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
-        if otp:
-            self._reauth_data[CONF_AMAZON_OTP] = otp
-        return await self._async_amazon_login(otp=otp or None, reauth=True)
+        return await self.async_step_amazon_2fa_confirm()
 
     @staticmethod
     @callback
