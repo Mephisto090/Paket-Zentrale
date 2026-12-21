@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.const import UnitOfTime
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -29,6 +30,7 @@ class _PollingIntervalNumber(
     _attr_has_entity_name = True
     _attr_translation_key = "poll_interval"
     _attr_icon = "mdi:timer-refresh-outline"
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_min_value = 5
     _attr_native_max_value = 1440
