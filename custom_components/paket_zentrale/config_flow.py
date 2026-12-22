@@ -268,6 +268,16 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if pending:
                 self._amazon_pending_otp = pending
             message = str(err).casefold()
+            # With a stored TOTP secret the code is generated automatically;
+            # when that fails, show the concrete cause instead of asking the
+            # user to type a code manually.
+            if auth.totp_secret and auth.auth_stage in {
+                "unknown_page",
+                "otp_rejected",
+            }:
+                return self._show_amazon_login_error(
+                    data, reauth, self._amazon_error_key(auth, err)
+                )
             if (
                 auth.auth_stage in {"otp_requested", "otp_rejected"}
                 or "otp" in message
@@ -305,6 +315,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return "amazon_captcha_required"
         if stage == "unknown_page":
             return "amazon_unknown_page"
+        if stage == "otp_rejected":
+            return "amazon_otp_rejected"
         if isinstance(err, ProviderUnavailable):
             return "amazon_unavailable"
         return "amazon_credentials_rejected"

@@ -357,3 +357,53 @@ def test_unknown_page_summary_and_log_contain_no_secrets(caplog):
     for secret in secrets:
         assert secret not in summary
         assert secret not in logtext
+
+
+# ------------------------------------------------- Browser-Semantik: leere Action
+_MFA_EMPTY_ACTION = (
+    '<form id="auth-mfa-form" method="post" action="">'
+    '<input type="hidden" name="csrf" value="c">'
+    '<input type="text" name="otpCode" id="auth-mfa-otpcode"></form>'
+)
+
+
+def test_mfa_empty_action_posts_to_current_url_without_invented_fields():
+    url = "https://www.amazon.de/ap/mfa/new-otp?x=1"
+    form, post_url = AmazonAuth._prepare_otp_form(_MFA_EMPTY_ACTION, url)
+    assert post_url == url
+    assert "otpCode" in form
+    assert not {"rememberDevice", "deviceId"} & set(form)
+
+
+def test_mfa_empty_action_full_login_posts_otp_to_mfa_url(caplog):
+    auth = AmazonAuth(
+        AmazonSession({}), "user@example.invalid", "geheim-nur-test", _SECRET
+    )
+    mfa_url = "https://www.amazon.de/ap/mfa/new-otp?x=1"
+    posts: list[tuple[str, dict]] = []
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return FakeResponse(body=_SIGNIN_PAGE)
+        data = kwargs.get("data") or {}
+        posts.append((url, dict(data)))
+        if "password" in data:
+            return FakeResponse(body=_MFA_EMPTY_ACTION, url=mfa_url)
+        return FakeResponse(body=ORDER_PAGE, set_cookies={"session-id": "x"})
+
+    with caplog.at_level("DEBUG"):
+        _login(handler, auth)
+    otp_url, otp_form = posts[-1]
+    assert otp_url == mfa_url
+    assert otp_form["otpCode"].isdigit()
+    messages = " ".join(r.getMessage() for r in caplog.records)
+    assert "post_path=/ap/mfa/new-otp" in messages
+    assert otp_form["otpCode"] not in messages
+
+
+def test_form_with_empty_action_posts_to_current_url():
+    url = "https://www.amazon.de/ap/signin?a=1"
+    action, form = AmazonAuth._form(
+        '<form name="signIn" action=""><input type="hidden" name="k" value="v"></form>', url
+    )
+    assert action == url and form == {"k": "v"}

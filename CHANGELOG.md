@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.51] - 2026-12-22
+
+### Fixed
+
+- Amazon: Submit forms without an `action` to the current page URL, as a browser does. The OTP form on `/ap/mfa/new-otp` was posted to `/ap/signin` before, so Amazon lost the sign-in context.
+- Amazon: Send `rememberDevice` and `deviceId` only when the OTP form contains them.
+- Amazon: With a TOTP secret configured, a failed automatic OTP submission shows the concrete cause instead of the manual one-time password dialog. New error text for a rejected OTP.
+
+### Added
+
+- Amazon: Redacted debug log of the OTP form before submission (form ID, action path, target path, field names; no values, no OTP).
+
 ## [0.1.50] - 2026-12-22
 
 ### Fixed

@@ -89,7 +89,8 @@
       "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Melde dich zuerst manuell in einem Browser bei Amazon an und löse es, dann versuche es erneut.",
       "amazon_credentials_rejected": "Amazon hat die Zugangsdaten nicht akzeptiert. Prüfe E-Mail-Adresse und Passwort und versuche es erneut.",
       "amazon_unavailable": "Amazon ist derzeit nicht erreichbar oder hat einen Fehler gemeldet. Versuche es später erneut.",
-      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich in einem Browser bei Amazon an, bestätige eventuelle Hinweise und versuche es erneut."
+      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich in einem Browser bei Amazon an, bestätige eventuelle Hinweise und versuche es erneut.",
+      "amazon_otp_rejected": "Amazon hat den automatisch erzeugten Authenticator-Code nicht akzeptiert. Prüfe das hinterlegte Secret und die Systemzeit und versuche es erneut."
     }
   },
   "options": {

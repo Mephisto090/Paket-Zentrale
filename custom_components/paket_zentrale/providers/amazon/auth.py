@@ -448,8 +448,9 @@ class AmazonAuth:
     def _form(html: str, fallback: str) -> tuple[str, dict[str, str]]:
         form = _select_form(_FormParser.parse(html))
         if form is None:
-            return urljoin(fallback, "/ap/signin"), {}
-        return urljoin(fallback, form.action or "/ap/signin"), dict(form.fields)
+            return urljoin(fallback, ""), {}
+        # Empty/missing action: browsers post to the current page URL.
+        return urljoin(fallback, form.action or ""), dict(form.fields)
 
     @staticmethod
     def _is_two_step(html: str) -> bool:
@@ -531,7 +532,29 @@ class AmazonAuth:
     @staticmethod
     def _prepare_otp_form(html: str, response_url: str) -> tuple[dict[str, str], str]:
         """Build the verification form for the detected variant (MFA or CVF)."""
+        form, url, _meta = AmazonAuth._prepare_otp_form_ex(html, response_url)
+        return form, url
+
+    @staticmethod
+    def _prepare_otp_form_ex(
+        html: str, response_url: str
+    ) -> tuple[dict[str, str], str, dict[str, str]]:
+        """Like ``_prepare_otp_form`` plus masked form metadata for logging."""
         forms = _FormParser.parse(html)
+        used: list[_Form | None] = [None]
+
+        def finish(
+            verify_form: dict[str, str], url: str
+        ) -> tuple[dict[str, str], str, dict[str, str]]:
+            src = used[0]
+            meta = {
+                "id": _summary_token(src.id) if src else "",
+                "name": _summary_token(src.name) if src else "",
+                "action_path": urlsplit(urljoin(response_url, src.action or "")).path
+                if src
+                else "",
+            }
+            return verify_form, url, meta
 
         def is_mfa(form: _Form) -> bool:
             return (
@@ -551,16 +574,19 @@ class AmazonAuth:
             verify_form = dict(mfa.fields)
             verify_form.pop("undefined", None)
             verify_form["otpCode"] = ""
-            verify_form["rememberDevice"] = "true"
-            verify_form.setdefault("deviceId", "")
-            return verify_form, urljoin(response_url, mfa.action or "/ap/signin")
+            remember = mfa.inputs.get("rememberDevice")
+            if remember is not None and remember[0] == "checkbox":
+                verify_form["rememberDevice"] = remember[1] or "true"
+            # Empty/missing action: browsers post to the current page URL.
+            used[0] = mfa
+            return finish(verify_form, urljoin(response_url, mfa.action or ""))
         if cvf is not None:
             verify_form = dict(cvf.fields)
             verify_form.pop("undefined", None)
             verify_form["code"] = ""
             verify_form["action"] = "code"
-            action = cvf.action or "/ap/cvf/verify"
-            return verify_form, urljoin(response_url, action)
+            used[0] = cvf
+            return finish(verify_form, urljoin(response_url, cvf.action or ""))
         # Unknown variant: use the selected form and its own OTP-like fields.
         form = _select_form(forms)
         verify_form = dict(form.fields) if form else {}
@@ -575,8 +601,10 @@ class AmazonAuth:
             verify_form[field] = ""
         if not otp_fields:
             verify_form["action"] = "code"
-        action = (form.action if form else None) or "/ap/cvf/verify"
-        return verify_form, urljoin(response_url, action)
+        used[0] = form
+        return finish(
+            verify_form, urljoin(response_url, (form.action if form else None) or "")
+        )
 
     async def async_submit_pending_otp(self, http: ClientSession, otp: str) -> AmazonSession:
         if not self._pending_otp:
@@ -801,7 +829,19 @@ class AmazonAuth:
             if state == "otp_required":
                 self.auth_stage = "otp_requested"
                 self._trace("otp_requested", challenge=self.auth_challenge, has_totp=bool(self.totp_secret))
-                verify_form, verify_url = self._prepare_otp_form(html, response_url)
+                verify_form, verify_url, form_meta = self._prepare_otp_form_ex(
+                    html, response_url
+                )
+                # Masked diagnostics: structure only, no values, no OTP.
+                LOGGER.debug(
+                    "Amazon OTP form: id=%r name=%r action_path=%s "
+                    "post_path=%s fields=%s",
+                    form_meta["id"],
+                    form_meta["name"],
+                    form_meta["action_path"],
+                    urlsplit(verify_url).path,
+                    sorted(verify_form)[:60],
+                )
                 self._pending_otp = {
                     "base": base,
                     "url": verify_url,

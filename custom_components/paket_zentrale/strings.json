@@ -89,7 +89,8 @@
       "amazon_captcha_required": "Amazon requires a CAPTCHA. Solve it manually by signing in to Amazon in a browser, then try again.",
       "amazon_credentials_rejected": "Amazon did not accept the credentials. Check the e-mail address and password and try again.",
       "amazon_unavailable": "Amazon is currently not reachable or returned an error. Try again later.",
-      "amazon_unknown_page": "Amazon returned an unexpected page. Sign in to Amazon in a browser to resolve any notices, then try again."
+      "amazon_unknown_page": "Amazon returned an unexpected page. Sign in to Amazon in a browser to resolve any notices, then try again.",
+      "amazon_otp_rejected": "Amazon did not accept the automatically generated authenticator code. Check the stored secret and the device time, then try again."
     }
   },
   "options": {

@@ -177,6 +177,11 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931131881
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936236080
       }
     ],
     "3.10 Bedingt: Schreibzugriffe auf `entry.data` begrenzen (D7, nur bei bestätigtem H5)": [
@@ -184,6 +189,11 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931131990
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936240676
       }
     ],
     "3.11 Verifizieren, dass der Bug-Condition-Explorationstest jetzt besteht": [
@@ -191,6 +201,16 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931132080
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936245168
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936363809
       }
     ],
     "3.12 Verifizieren, dass die Preservation-Tests weiterhin bestehen": [
@@ -198,6 +218,16 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931132261
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936369711
+      },
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936399207
       }
     ],
     "4. Checkpoint - Sicherstellen, dass alle Tests bestehen": [
@@ -205,6 +235,13 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931132411
+      }
+    ],
+    "3. Fix für Amazon-Verbindung und DHL-Sitzungspersistenz": [
+      {
+        "executionId": "cfcd146d-50b4-4b64-ba1a-b53b78ae54c5",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797936399353
       }
     ]
   }

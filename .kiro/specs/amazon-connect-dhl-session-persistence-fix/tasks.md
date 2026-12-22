@@ -48,7 +48,7 @@
   - Aufgabe als abgeschlossen markieren, wenn Tests geschrieben, ausgeführt und auf unfixed Code bestanden sind
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11_
 
-- [ ] 3. Fix für Amazon-Verbindung und DHL-Sitzungspersistenz
+- [x] 3. Fix für Amazon-Verbindung und DHL-Sitzungspersistenz
 
   - [x] 3.1 Amazon-Parser: eindeutige Zustandserkennung (A2)
     - In `providers/amazon/parser.py` `detect_auth_state` mit Marker-Priorität umbauen: (1) `js-yo-main-content` → authentifiziert, (2) CAPTCHA nur bei `captcha-placeholder`, `validateCaptcha`, `cvf_captcha`, (3) Verifizierung nur bei strukturellen Markern (`auth-mfa`, `cvf`, `otpCode`), (4) `login_required` bei `auth-workflow` oder Formular `signIn`
@@ -130,7 +130,7 @@
     - _Preservation: Preservation Requirement 3.11 aus Design_
     - _Requirements: 1.9, 2.9, 3.11_
 
-  - [~] 3.9 Bedingt: Sofortige Persistierung nach Refresh (D5, nur bei bestätigtem H2)
+  - [x] 3.9 Bedingt: Sofortige Persistierung nach Refresh (D5, nur bei bestätigtem H2)
     - **Nur ausführen, wenn Task 3.7 H2 bestätigt**
     - Nach erfolgreichem Refresh sofort in `entry.data[CONF_TOKEN]` schreiben (Callback oder Aufruf direkt nach `async_get_session`), nicht erst am Ende des Abrufs
     - Rotiertes Refresh-Token darf auch bei Folgefehler im Client nicht verloren gehen
@@ -139,7 +139,7 @@
     - _Preservation: Preservation Requirements 3.7, 3.9 aus Design_
     - _Requirements: 1.11, 2.9, 3.7, 3.9_
 
-  - [~] 3.10 Bedingt: Schreibzugriffe auf `entry.data` begrenzen (D7, nur bei bestätigtem H5)
+  - [x] 3.10 Bedingt: Schreibzugriffe auf `entry.data` begrenzen (D7, nur bei bestätigtem H5)
     - **Nur ausführen, wenn Task 3.7 H5 bestätigt**
     - Persistierungspfade (Coordinator und Config-Flow-Reauth) so ändern, dass nur geänderte Schlüssel geschrieben werden und das Token nicht durch veraltete Kopien überschrieben wird
     - _Bug_Condition: isBugCondition_DHL(input) mit fehlendem oder veraltetem `token` beim Start_
@@ -147,7 +147,7 @@
     - _Preservation: Preservation Requirements 3.7, 3.10 aus Design_
     - _Requirements: 1.11, 2.9, 3.7, 3.10_
 
-  - [~] 3.11 Verifizieren, dass der Bug-Condition-Explorationstest jetzt besteht
+  - [x] 3.11 Verifizieren, dass der Bug-Condition-Explorationstest jetzt besteht
     - **Property 1: Expected Behavior** - Amazon-Login/-Abruf und DHL-Sitzungswiederherstellung
     - **WICHTIG**: Denselben Test aus Task 1 erneut ausführen, KEINEN neuen Test schreiben
     - Der Test aus Task 1 kodiert das erwartete Verhalten
@@ -155,7 +155,7 @@
     - **ERWARTETES ERGEBNIS**: Test BESTEHT (bestätigt, dass der Fehler behoben ist)
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11_
 
-  - [~] 3.12 Verifizieren, dass die Preservation-Tests weiterhin bestehen
+  - [x] 3.12 Verifizieren, dass die Preservation-Tests weiterhin bestehen
     - **Property 2: Preservation** - Amazon- und DHL-Verhalten außerhalb der Bug-Bedingung
     - **WICHTIG**: Dieselben Tests aus Task 2 erneut ausführen, KEINE neuen Tests schreiben
     - Zusätzlich vorhandene Tests `tests/test_amazon_parser.py` und `tests/test_dhl_parser.py` ausführen

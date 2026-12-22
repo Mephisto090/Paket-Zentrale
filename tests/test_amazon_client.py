@@ -19,6 +19,7 @@ from hypothesis import HealthCheck, given, settings, strategies as st
 from custom_components.paket_zentrale.config_flow import PaketZentraleConfigFlow
 from custom_components.paket_zentrale.const import (
     CONF_AMAZON_STORES,
+    CONF_AMAZON_TOTP_SECRET,
     CONF_PASSWORD,
     CONF_USERNAME,
 )
@@ -109,3 +110,29 @@ def test_config_flow_shows_concrete_cause_and_retry_form(scenario, user):
     assert result["errors"]["base"] == expected_key
     fields = {str(key) for key in result["data_schema"].schema}
     assert {CONF_USERNAME, CONF_PASSWORD} <= fields
+
+
+@pytest.mark.parametrize(
+    ("stage", "expected_key"),
+    [("unknown_page", "amazon_unknown_page"), ("otp_rejected", "amazon_otp_rejected")],
+)
+def test_config_flow_with_totp_secret_shows_cause_not_manual_otp(stage, expected_key):
+    async def failing_login(self, http, store, otp=None):
+        self.auth_stage = stage
+        raise ProviderAuthError("Amazon returned an unrecognized page after OTP")
+
+    async def run():
+        flow = PaketZentraleConfigFlow()
+        flow._provider = "amazon"
+        flow._amazon_data = {
+            CONF_USERNAME: "u@example.invalid",
+            CONF_PASSWORD: "pw-test",
+            CONF_AMAZON_STORES: "amazon.de",
+            CONF_AMAZON_TOTP_SECRET: "JBSWY3DPEHPK3PXP",
+        }
+        with patch.object(AmazonAuth, "async_ensure_session", failing_login):
+            return await flow._async_amazon_login()
+
+    result = asyncio.run(run())
+    assert result["step_id"] == "credentials"
+    assert result["errors"]["base"] == expected_key
