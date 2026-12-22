@@ -370,6 +370,10 @@ EVENTS: dict[str, EventSpec] = {
     "amazon_probe_cookie_exchange_b": _spec(91, True, {
         "store": "token", "variant": "token", "cookie_count": "count", "cookie_names": "names"}),
     "amazon_probe_cookies_from_register": _spec(92, False, {"cookie_names": "names"}),
+    "amazon_probe_result": _spec(93, False, {
+        "store": "token", "combos": "count", "ok_count": "count", "winner": "token",
+        "alt_url": "bool"}, warn=False),
+    "amazon_entry_created": _spec(94, False, {"stores": "count"}, warn=False),
     "amazon_orders_fetch": _spec(95, True, {
         "store": "token", "auth_state": "token", "parcels": "count"}),
     "amazon_probe_orders_alt_url": _spec(96, True, {

@@ -17,6 +17,8 @@ class FakeResponse:
     json_data: Any = None
     set_cookies: dict[str, str] = field(default_factory=dict)
     url: str = ""
+    #: Weiterleitungskette wie ``aiohttp.ClientResponse.history`` (Objekte mit ``.url``).
+    history: list = field(default_factory=list)
 
     async def text(self) -> str:
         return self.body

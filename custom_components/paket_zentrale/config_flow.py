@@ -29,6 +29,7 @@ from .providers.amazon.app_models import (
     normalize_stores,
 )
 from .providers.amazon.auth import AmazonAuth, AmazonSession
+from .providers.amazon.client import ORDER_HISTORY
 from .providers.amazon.diagnostics_log import LoginTrace
 from .providers.base import ProviderAuthError, ProviderUnavailable
 
@@ -623,6 +624,15 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 results = await run_probe(client, client.register_response, reg, self._app_stores)
                 for store, probe in results.items():
                     winner = probe.winner
+                    client.trace.event(
+                        "amazon_probe_result",
+                        "ok" if winner is not None else "fail",
+                        store=store,
+                        combos=len(probe.combinations),
+                        ok_count=sum(1 for c in probe.combinations if c.ok),
+                        winner=winner.variant if winner is not None else "none",
+                        alt_url=bool(winner is not None and winner.path != ORDER_HISTORY),
+                    )
                     if winner is not None and isinstance(winner.cookies, ShopCookies):
                         shops[store] = winner.cookies
                 # run_probe already removed the registration when nothing worked.
@@ -650,6 +660,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         }
         data[CONF_AUTH_METHOD] = AUTH_METHOD_APP
         data[CONF_AMAZON_APP] = state.to_dict()
+        if self._app_trace is not None:
+            self._app_trace.event("amazon_entry_created", "ok", stores=len(state.shops))
         return await self._async_create_entry(data)
 
     def _app_log_error_shown(self, error_key: str, step: int) -> None:

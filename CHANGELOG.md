@@ -7,6 +7,12 @@
 ### Changed
 - "Active shipments" is no longer a diagnostic entity.
 
+## [0.2.0-alpha.5] - Phase 0 (Diagnose-Release, kein Standard-Release)
+### Fixed
+- Amazon: Der Authorization-Code wird jetzt vor Status, Seitenklasse und Inhalt ausgewertet (Live-Befund alpha.4: Nach dem OTP-POST endete die Weiterleitung auf `https://www.amazon.com/ap/maplanding?...openid.oa2.authorization_code=...`; die Seite antwortet mit HTTP 404, der Login scheiterte dadurch fälschlich mit `unknown_page`, Schritt 42). Ein Code in der finalen URL oder in einer URL der Weiterleitungskette (`response.history`) gilt in allen Login-Schritten (20, 30, 31, 40, 42, 43, 44, 46) als Erfolg. Der Code wird nur akzeptiert, wenn die URL https, ein erlaubter Amazon-Host und der Pfad `/ap/maplanding` ist; die Seite wird weder abgerufen noch ausgewertet, der Code nie geloggt. Eine Seite mit Code-Parameter auf anderem Host oder Pfad ergibt `unknown_page`. Der HTTP-Status der Landeseite ist egal. Mit FakeHttp getestet, nicht live geprüft.
+- Amazon: Die Registrierung sendet jetzt denselben `frc`-Wert wie das Start-Cookie der Anmeldung (bisher ein neu erzeugter Wert, weil die Start-Cookies nur als Header gesendet werden und nicht im Cookie-Jar stehen).
+### Added
+- Amazon: Neue Diagnose-Ereignisse `amazon_probe_result` (Schritt 93: Shop, Anzahl Kombinationen, Anzahl Treffer, Gewinner-Variante, alternative URL) und `amazon_entry_created` (Schritt 94: Anzahl Shops). Nur Namen und Zähler, keine Werte.
 ## [0.2.0-alpha.4] - Phase 0 (Diagnose-Release, kein Standard-Release)
 ### Fixed
 - Amazon: Neuer Anmeldeablauf `/ax/claim` (Live-Befund alpha.3: der POST mit Passwort auf `/ax/claim` ergab HTTP 400). E-Mail und Passwort werden jetzt wie in der Referenz (aioamazondevices, Commit 5411dee9) auf getrennten Seiten gesendet: Eine Seite mit sichtbarem E-Mail-Feld gilt als E-Mail-Seite, auch wenn sie ein Passwort-Feld enthält; der E-Mail-POST enthält kein Passwort-Feld und keine nicht angehakten Checkboxen. Die Passwort-Seite wird danach an ihre eigene Action gesendet. Relative Form-Actions werden gegen die URL der aktuellen Seite aufgelöst (Query bleibt erhalten), alle Hidden-Felder werden mitgesendet, `Referer` ist die Seite mit dem Formular. Beim MFA-POST wird zusätzlich `mfaSubmit=Submit` gesendet (wie die Referenz). Eine Form-Action außerhalb der erlaubten Amazon-Hosts wird nie angesprochen. Nicht live geprüft.

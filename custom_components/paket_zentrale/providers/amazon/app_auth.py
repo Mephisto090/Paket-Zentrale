@@ -398,6 +398,22 @@ def _extract_authcode(url: str) -> str | None:
     return values[0] if values else None
 
 
+def _is_code_url(url: str, stores: list[str] | None = None) -> bool:
+    """True if ``url`` may carry the authorization code: https, allowed host,
+    return_to path ``/ap/maplanding`` and a non-empty code parameter.
+
+    The HTTP status of that page is irrelevant (live finding alpha.4: the
+    landing page answers 404 although the code is in the URL).
+    """
+    if not is_allowed_url(url, stores):
+        return False
+    try:
+        path = urlsplit(url).path
+    except ValueError:
+        return False
+    return path.rstrip("/") == urlsplit(RETURN_TO_URL).path and bool(_extract_authcode(url))
+
+
 def _cookie_header(cookies: dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in cookies.items())
 
@@ -534,6 +550,8 @@ class AppAuthClient:
         self.register_response: object = None
         #: Challenge left over when the automatic TOTP failed (manual entry may follow).
         self.last_pending: PendingMfa | None = None
+        #: ``frc`` start cookie of this login; registration must send the same value.
+        self._start_frc: str | None = None
 
     # -- public API ------------------------------------------------------
 
@@ -565,6 +583,8 @@ class AppAuthClient:
         # them on the first sign-in request to prevent a CAPTCHA in most
         # cases. Only the names are ever logged (neither value is a credential).
         start_cookies = _start_cookies(serial)
+        self._start_frc = start_cookies["frc"]
+        self.trace.register_secret(self._start_frc)
         headers["Cookie"] = _cookie_header(start_cookies)
         query = parse_qs(urlsplit(url).query)
         request_diag: dict[str, object] = {
@@ -585,6 +605,10 @@ class AppAuthClient:
                 exc=type(err).__name__,
             )
             raise AppAuthFailure(reason, step=20) from err
+        if _is_code_url(final_url, self._stores):
+            return self._code_response(
+                "amazon_login_signin_page", record, final_url, code_verifier, serial,
+            )
         page = classify_login_page(html, final_url)
         status = record.status
         # Step 20 is a GET before any POST with credentials: an error page or a
@@ -645,6 +669,11 @@ class AppAuthClient:
             reason = Reason.UNAVAILABLE
             self.trace.failure(event, reason, error_key=reason_key(reason), exc=type(err).__name__)
             raise AppAuthFailure(reason, step=step) from err
+        if _is_code_url(final_url, self._stores):
+            extra = {"attempt": attempt, "window": window} if step == 42 else {}
+            return self._code_response(
+                event, record, final_url, pending.code_verifier, pending.serial, **extra,
+            )
         page = classify_login_page(html, final_url)
         if (
             record.status is not None and record.status >= 400
@@ -695,6 +724,11 @@ class AppAuthClient:
                 exc=type(err).__name__,
             )
             raise AppAuthFailure(reason, step=46) from err
+        if _is_code_url(final_url, self._stores):
+            return self._code_response(
+                "amazon_login_approval_retry", record, final_url,
+                pending.code_verifier, pending.serial,
+            )
         page = classify_login_page(html, final_url)
         if page is PageClass.APPROVAL_ALERT:
             self.trace.http(
@@ -733,7 +767,9 @@ class AppAuthClient:
         """Register this installation as a device (steps 60 and 70)."""
         for secret in (authorization_code, code_verifier, serial):
             self.trace.register_secret(secret)
-        frc = self._cookies().get("frc") or _build_frc()
+        # Same ``frc`` as the sign-in start cookie (the start cookies are sent
+        # as a header and are not in the cookie jar); a fresh value only as last resort.
+        frc = self._start_frc or self._cookies().get("frc") or _build_frc()
         body = {
             "requested_token_type": ["bearer", "mac_dms", "website_cookies", "store_authentication_cookie"],
             "cookies": {"website_cookies": [], "domain": self.store.domain},
@@ -1328,7 +1364,7 @@ class AppAuthClient:
             )
         if page in (PageClass.MFA, PageClass.CVF):
             return await self._start_otp(html, url, page, code_verifier, serial, totp_secret)
-        if page is PageClass.CODE_REDIRECT:
+        if page is PageClass.CODE_REDIRECT and _is_code_url(url, self._stores):
             return self._authcode_outcome(url, code_verifier, serial)
         if page is PageClass.ERROR_MESSAGE:
             return self._reject_credentials(origin_event, origin_step)
@@ -1375,9 +1411,11 @@ class AppAuthClient:
             otp_kind=kind, method=otp_method, delivery=delivery,
         )
         if kind == "cvf":
-            html2, url2, _page2 = await self._submit(
+            html2, url2, page2 = await self._submit(
                 action, form, "amazon_login_cvf_start", step=43, referer=url,
             )
+            if page2 is PageClass.CODE_REDIRECT:
+                return self._authcode_outcome(url2, code_verifier, serial)
             action2, form2 = self._prepare_otp_form(html2, url2, "cvf")
             pending = PendingMfa(
                 kind="cvf", post_url=action2, referer=url2, form=form2,
@@ -1407,6 +1445,17 @@ class AppAuthClient:
             )
             raise AppAuthFailure(reason, step=42)
         return outcome2
+
+    def _code_response(
+        self, event: str, record: HttpRecord, url: str, code_verifier: str, serial: str,
+        **fields: object,
+    ) -> LoginOutcome:
+        """Response carrying the authorization code: log without the page, never evaluate it."""
+        code = _extract_authcode(url)
+        if code:
+            self.trace.register_secret(code)
+        self.trace.http(event, record, page=PageClass.CODE_REDIRECT.value, **fields)
+        return self._authcode_outcome(url, code_verifier, serial)
 
     def _authcode_outcome(self, url: str, code_verifier: str, serial: str) -> LoginOutcome:
         code = _extract_authcode(url)
@@ -1603,6 +1652,15 @@ class AppAuthClient:
                 req_fields=sorted(form),
             )
             raise AppAuthFailure(reason, step=step) from err
+        if _is_code_url(final_url, self._stores):
+            # Code before status/page/content (live finding alpha.4: maplanding answers 404).
+            code = _extract_authcode(final_url)
+            if code:
+                self.trace.register_secret(code)
+            self.trace.http(
+                event, record, page=PageClass.CODE_REDIRECT.value, **(extra_fields or {}),
+            )
+            return html, final_url, PageClass.CODE_REDIRECT
         page = classify_login_page(html, final_url)
         if record.status is not None and record.status >= 400:
             self._raise_post_failure(
@@ -1639,7 +1697,22 @@ class AppAuthClient:
         async with caller(url, **kwargs) as response:
             status = getattr(response, "status", None)
             final_url = str(getattr(response, "url", url) or url)
-            if not is_allowed_url(final_url, self._stores):
+            # The authorization code may sit in the final URL or in any URL of
+            # the redirect chain; it wins over status, page class and content.
+            code_url = next(
+                (
+                    candidate
+                    for candidate in (
+                        *(str(getattr(h, "url", "") or "") for h in getattr(response, "history", ()) or ()),
+                        final_url,
+                    )
+                    if candidate and _is_code_url(candidate, self._stores)
+                ),
+                None,
+            )
+            if code_url is not None:
+                final_url = code_url
+            elif not is_allowed_url(final_url, self._stores):
                 final_url = url
             content_type = getattr(response, "content_type", None) or "text/html"
             set_cookie_names = list(getattr(response, "cookies", {}) or {})
