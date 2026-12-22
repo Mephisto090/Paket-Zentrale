@@ -61,7 +61,7 @@
       },
       "amazon_otp": {
         "title": "Amazon one-time password",
-        "description": "Amazon requests a one-time password for this login. If no code arrived, select the option below to restart the login. The code is used only for this login and is not stored.",
+        "description": "Amazon requests a one-time password for this login. {delivery} If no code arrived, select the option below to restart the login. The code is used only for this login and is not stored.",
         "data": {
           "amazon_otp": "Amazon one-time password",
           "No code received - restart login": "No code received – restart login"
@@ -71,6 +71,10 @@
         "title": "Confirm Amazon two-factor authentication",
         "description": "Press OK to start the Amazon login. Amazon will then send a one-time password if required. After the code arrives, enter it in the next step.",
         "data": {}
+      },
+      "amazon_approval": {
+        "title": "Confirm the Amazon sign-in",
+        "description": "Amazon asks you to approve this sign-in. Open the Amazon app or the link in the e-mail from Amazon, confirm the sign-in, and then click OK here. The login continues without entering the password again."
       }
     },
     "abort": {
@@ -90,7 +94,12 @@
       "amazon_credentials_rejected": "Amazon did not accept the credentials. Check the e-mail address and password and try again.",
       "amazon_unavailable": "Amazon is currently not reachable or returned an error. Try again later.",
       "amazon_unknown_page": "Amazon returned an unexpected page. Sign in to Amazon in a browser to resolve any notices, then try again.",
-      "amazon_otp_rejected": "Amazon did not accept the automatically generated authenticator code. Check the stored secret and the device time, then try again."
+      "amazon_otp_rejected": "Amazon did not accept the one-time code. Enter a current code manually or check the stored authenticator secret and the device time.",
+      "amazon_approval_required": "Amazon asks for an approval of this sign-in. Confirm it in the Amazon app or via the link in the e-mail from Amazon, then click OK again.",
+      "amazon_registration_failed": "Amazon did not accept the device registration. Try again later or use the browser session import.",
+      "amazon_cookie_exchange_insufficient": "The app login worked, but Amazon did not release the order page. No entry was created. Use the browser session import instead.",
+      "amazon_totp_secret_invalid": "The Amazon authenticator secret is invalid. Check the Base32 key; no request was sent to Amazon.",
+      "amazon_unknown_error": "An unexpected error occurred during the Amazon login. Check the log for the correlation ID and try again."
     }
   },
   "options": {

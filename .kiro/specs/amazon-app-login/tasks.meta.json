@@ -1,0 +1,769 @@
+{
+  "pbtResults": {
+    "1.3 Property-Test für den Login-Verlauf": {
+      "status": "passed",
+      "lastRunTimestamp": 1797941222730
+    },
+    "1.2 Property-Test für Maskierungs- und Formatfunktionen": {
+      "status": "passed",
+      "lastRunTimestamp": 1797941243244
+    },
+    "1.4 Property-Test für Zusammenfassungen": {
+      "status": "passed",
+      "lastRunTimestamp": 1797941245134
+    },
+    "2.5 Property-Test für die Fehlerklassifikation": {
+      "status": "passed",
+      "lastRunTimestamp": 1797941318737
+    },
+    "2.6 Property-Test für die Zwei-Zyklen-Regel": {
+      "status": "passed",
+      "lastRunTimestamp": 1797942092107
+    },
+    "3.2 Property-Test für PKCE und Client-ID": {
+      "status": "passed",
+      "lastRunTimestamp": 1797942142855
+    },
+    "3.3 Property-Test für HTTPS und Host-Allowlist": {
+      "status": "passed",
+      "lastRunTimestamp": 1797942160673
+    },
+    "3.10 Property-Test für Zeilenstruktur und WARNING-Regel": {
+      "status": "passed",
+      "lastRunTimestamp": 1797944159202
+    }
+  },
+  "executionHistory": {
+    "1.1 `providers/amazon/diagnostics_log.py` implementieren": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940977728
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940990731
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941186064
+      }
+    ],
+    "1.2 Property-Test für Maskierungs- und Formatfunktionen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940977933
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941189000
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941266668
+      }
+    ],
+    "1.3 Property-Test für den Login-Verlauf": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978076
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941189655
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941267362
+      }
+    ],
+    "1.4 Property-Test für Zusammenfassungen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978174
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941190349
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941268010
+      }
+    ],
+    "2.1 `providers/amazon/app_models.py` implementieren": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978298
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941191006
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941268660
+      }
+    ],
+    "2.2 Property-Test für den Round-Trip des `AppState`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978532
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941271866
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942051391
+      }
+    ],
+    "2.3 Property-Test für den Gerätenamen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978662
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941272386
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942051716
+      }
+    ],
+    "2.4 `providers/amazon/app_errors.py` implementieren": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978781
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941191340
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941269170
+      }
+    ],
+    "2.5 Property-Test für die Fehlerklassifikation": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940978910
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941273116
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942050517
+      }
+    ],
+    "2.6 Property-Test für die Zwei-Zyklen-Regel": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979065
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941273762
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942099067
+      }
+    ],
+    "3.1 Hilfsfunktionen und Profil `alexa_ios` implementieren": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979296
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941274349
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942052261
+      }
+    ],
+    "3.2 Property-Test für PKCE und Client-ID": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979413
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942102483
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942225492
+      }
+    ],
+    "3.3 Property-Test für HTTPS und Host-Allowlist": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979544
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942103165
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942226218
+      }
+    ],
+    "3.4 Property-Test für Nachbarfenster und ungültiges Secret": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979651
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942103882
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942227159
+      }
+    ],
+    "3.5 `classify_login_page` und `PageClass` implementieren": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940979817
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942104481
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942227382
+      }
+    ],
+    "3.6 `AppAuthClient`: Login-Zustandsautomat": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980058
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942229647
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943065972
+      }
+    ],
+    "3.7 `AppAuthClient`: Registrierung, Refresh, Cookie-Tausch, Deregistrierung": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980260
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943068582
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943316448
+      }
+    ],
+    "3.8 Property-Test für Freigabehinweis und Wiederholung": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980416
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943322290
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943927976
+      }
+    ],
+    "3.9 Property-Test für die Log-Maskierung über alle Szenarien": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980564
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943323268
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943928297
+      }
+    ],
+    "3.10 Property-Test für Zeilenstruktur und WARNING-Regel": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980697
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943930527
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944168056
+      }
+    ],
+    "4.1 `providers/amazon/app_session.py` mit `AppAuthAdapter`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980827
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943323907
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943929282
+      }
+    ],
+    "4.2 `provider.py` und `client.py` anpassen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940980949
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944170662
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944355920
+      }
+    ],
+    "4.3 Property-Test für höchstens einen Tausch je Shop und Zyklus": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981082
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944358706
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944722922
+      }
+    ],
+    "4.4 Property-Test für Shop-Zuordnung und Fehlerisolierung": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981372
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944359720
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944723810
+      }
+    ],
+    "4.5 Bestehende Provider-Tests an den Wegfall des stillen Web-Logins anpassen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981494
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944360437
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944724736
+      }
+    ],
+    "5.1 Probe-Ablauf in `app_auth.py` (`PROBE_MODE = True`)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981645
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797943324284
+      }
+    ],
+    "5.2 Minimaler Config-Flow-Pfad für Phase 0": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981781
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944360864
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944725824
+      }
+    ],
+    "5.3 Beispieltests für den Phase-0-Flow": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940981910
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944728261
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944849388
+      }
+    ],
+    "6.1 Version und Dokumentation der Vorabversion": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982032
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944852261
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944924444
+      }
+    ],
+    "6.2 Vorab-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982194
+      },
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944962944
+      }
+    ],
+    "7. Checkpoint - Live-Ergebnis Phase 0 auswerten und Weiter/Abbruch entscheiden": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982315
+      }
+    ],
+    "8.1 Schritte und Fehlerabbildung ausbauen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982446
+      }
+    ],
+    "8.2 Reauth mit `amazon_approval_required` und Vorbelegung": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982671
+      }
+    ],
+    "8.3 Texte in `strings.json` und `translations/de.json` vervollständigen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982799
+      }
+    ],
+    "8.4 Test auf Schlüsselkonsistenz": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940982928
+      }
+    ],
+    "8.5 Beispieltests für den vollständigen Flow": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983048
+      }
+    ],
+    "9.1 `ConfigFlow.MINOR_VERSION = 2` und `async_migrate_entry`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983249
+      }
+    ],
+    "9.2 Property-Test für die Migration": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983434
+      }
+    ],
+    "9.3 Beispieltest für `async_migrate_entry`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983655
+      }
+    ],
+    "10.1 Lebenszyklus im `AppAuthAdapter` vervollständigen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983816
+      }
+    ],
+    "10.2 `coordinator.py`: Persistenz und Fehlerabbildung": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940983966
+      }
+    ],
+    "10.3 Beispieltests für Adapter und Coordinator": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984113
+      }
+    ],
+    "11.1 `_async_update_listener` in `__init__.py`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984253
+      }
+    ],
+    "11.2 Beispieltest für den Update-Listener": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984423
+      }
+    ],
+    "12.1 `diagnostics.py`: Abschnitt `amazon_app` und `login_history`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984574
+      }
+    ],
+    "12.2 Property-Test für die Diagnose": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984740
+      }
+    ],
+    "13.1 `async_remove_entry` in `__init__.py`": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940984862
+      }
+    ],
+    "13.2 Beispieltests für das Entfernen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985008
+      }
+    ],
+    "14.1 Amazon-Parsing und Legacy-Verhalten": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985174
+      }
+    ],
+    "14.2 DHL-Preservation": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985361
+      }
+    ],
+    "15.1 `PROBE_MODE` und Probe-Schritte entfernen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985483
+      }
+    ],
+    "15.2 `PERMANENT_CODES` laut Phase-0-Schritt 97 füllen": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985626
+      }
+    ],
+    "16.1 Abschnitt „Inoffizielle Amazon-Schnittstelle und Geräteregistrierung“": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985772
+      }
+    ],
+    "16.2 Ereigniskatalog in der README": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940985909
+      }
+    ],
+    "16.3 Smoke-Tests für die README": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940986066
+      }
+    ],
+    "17. Checkpoint - Alle Tests grün": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940986198
+      }
+    ],
+    "18.1 Version und CHANGELOG": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940986345
+      }
+    ],
+    "18.2 Release-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797940986498
+      }
+    ],
+    "1. Logging- und Maskierungsmodul (Voraussetzung für alle weiteren Aufgaben)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797941268136
+      }
+    ],
+    "2. Datenmodelle und Fehlerklassifikation (Phase 0, bereits in endgültiger Form)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797942099296
+      }
+    ],
+    "3. Protokollschicht `app_auth.py` (Phase 0)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944168259
+      }
+    ],
+    "4. Adapter, Provider und Client verdrahten (Phase 0)": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944725309
+      }
+    ],
+    "5. Phase-0-Probe-Ablauf und minimaler Config-Flow": [
+      {
+        "executionId": "7424e356-2e59-4d8d-bf12-d9a59356f642",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797944849631
+      }
+    ]
+  }
+}

@@ -3,17 +3,39 @@
 from __future__ import annotations
 
 import json
+import logging
 
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 
+from .amazon_flow import generate_totp
+from .providers.amazon.app_auth import (
+    PROBE_MODE,
+    AppAuthClient,
+    PendingMfa,
+    _AuthCode,
+    run_probe,
+)
+from .providers.amazon.app_errors import ERROR_KEYS, AppAuthFailure, Reason
+from .providers.amazon.app_models import (
+    AUTH_METHOD_APP,
+    AUTH_METHOD_BROWSER,
+    DEFAULT_STORE,
+    AppState,
+    ShopCookies,
+    build_device_name,
+    normalize_stores,
+)
 from .providers.amazon.auth import AmazonAuth, AmazonSession
+from .providers.amazon.diagnostics_log import LoginTrace
 from .providers.base import ProviderAuthError, ProviderUnavailable
 
 from .const import (
     CONF_ACCOUNT_NAME,
+    CONF_AMAZON_APP,
+    CONF_AUTH_METHOD,
     CONF_AMAZON_STORES,
     CONF_AMAZON_TOTP_SECRET,
     CONF_AMAZON_OTP,
@@ -40,6 +62,32 @@ from .const import (
     PROVIDER_LABELS,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
+# Causes for which the credentials form is shown again together with a hint
+# on the browser-cookie import (design "Abbildung auf Fehlerschlüssel").
+_APP_FALLBACK_KEYS = frozenset(
+    ERROR_KEYS[reason]
+    for reason in (
+        Reason.CAPTCHA,
+        Reason.JS_WALL,
+        Reason.UNKNOWN_PAGE,
+        Reason.REGISTRATION_FAILED,
+        Reason.EXCHANGE_INSUFFICIENT,
+    )
+)
+_APP_FALLBACK_HINT = (
+    " Alternatively, sign in to Amazon in a browser and paste the exported "
+    "session into “Token or browser code” (leave username and password empty)."
+)
+_APP_DELIVERY_TEXT = {
+    "totp": "Delivery: authenticator app.",
+    "sms": "Delivery: SMS.",
+    "voice": "Delivery: voice call.",
+    "email": "Delivery: e-mail.",
+}
+
+
 class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up one provider account."""
 
@@ -51,6 +99,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._dhl_code_verifier: str | None = None
         self._dhl_auth_url: str | None = None
         self._dhl_account_type: str | None = None
+        self._app_trace: LoginTrace | None = None
+        self._app_pending: PendingMfa | None = None
+        self._app_stores: list[str] = [DEFAULT_STORE]
+        self._app_device_name = ""
 
     async def async_step_user(self, user_input=None):
         if user_input is None:
@@ -207,15 +259,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_dhl_browser()
 
         self._amazon_data = dict(user_input)
-        if (
-            self._amazon_data.get(CONF_TOKEN)
-            and not self._amazon_data.get(CONF_USERNAME)
-            and not self._amazon_data.get(CONF_PASSWORD)
-        ):
-            return await self._async_create_entry(self._amazon_data)
-        if self._amazon_data.get(CONF_AMAZON_TOTP_SECRET):
-            return await self.async_step_amazon_totp()
-        return await self.async_step_amazon_2fa_confirm()
+        return await self._async_amazon_credentials()
 
     async def async_step_amazon_2fa_confirm(self, user_input=None):
         """Confirm that the user is ready for the Amazon 2FA/login step."""
@@ -321,7 +365,9 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return "amazon_unavailable"
         return "amazon_credentials_rejected"
 
-    def _show_amazon_login_error(self, data: dict, reauth: bool, error_key: str):
+    def _show_amazon_login_error(
+        self, data: dict, reauth: bool, error_key: str, fallback_hint: str = ""
+    ):
         """Show the credentials form again with a concrete error."""
         errors = {"base": error_key}
         if reauth:
@@ -349,7 +395,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={
                 "provider": PROVIDER_LABELS[self._provider],
-                "provider_description": self._provider_description(),
+                "provider_description": self._provider_description() + fallback_hint,
             },
         )
 
@@ -371,6 +417,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "provider": PROVIDER_LABELS[self._provider],
                 "amazon_challenge": getattr(self, "_amazon_challenge", "Amazon verification"),
+                "delivery": getattr(self, "_amazon_delivery_text", ""),
             },
         )
 
@@ -404,6 +451,8 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_amazon_otp(self, user_input=None):
         """Continue the pending Amazon login with the received one-time password."""
+        if self._app_pending is not None and not hasattr(self, "_reauth_entry"):
+            return await self._async_app_otp_step(user_input)
         if user_input is None:
             return self._show_amazon_otp_form()
         if user_input.get(CONF_AMAZON_OTP_NOT_RECEIVED):
@@ -450,6 +499,220 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 description_placeholders={"amazon_otp": otp},
             )
         return await self.async_step_amazon_2fa_confirm()
+
+    # ------------------------------------------------------------------
+    # Amazon app login (Phase 0)
+    # ------------------------------------------------------------------
+
+    async def _async_amazon_credentials(self):
+        """Route the submitted Amazon credentials (design "Config-Flow")."""
+        data = self._amazon_data
+        username = str(data.get(CONF_USERNAME, "")).strip()
+        password = str(data.get(CONF_PASSWORD, ""))
+        secret = str(data.get(CONF_AMAZON_TOTP_SECRET, "")).strip()
+        self._app_trace = LoginTrace()
+        # (1) An invalid authenticator secret is rejected before any request.
+        if secret:
+            try:
+                generate_totp(secret)
+            except (ValueError, TypeError):
+                return self._app_show_error("amazon_totp_secret_invalid", 0)
+        # (2) Only a token: browser-cookie import.
+        if data.get(CONF_TOKEN) and not username and not password:
+            return await self._async_create_entry(
+                {**data, CONF_AUTH_METHOD: AUTH_METHOD_BROWSER}
+            )
+        # (3) Otherwise app login. A token next to credentials is ignored.
+        if not username or not password:
+            return self._app_show_error("amazon_credentials_rejected", 0)
+        await self.async_set_unique_id(
+            f"{self._provider}:{self._account_name.strip().casefold()}"
+        )
+        self._abort_if_unique_id_configured()
+        self._app_stores = (
+            normalize_stores(data.get(CONF_AMAZON_STORES) or DEFAULT_STORE)
+            or [DEFAULT_STORE]
+        )
+        self._app_device_name = build_device_name(
+            self._account_name,
+            multiple_entries=bool(self._async_current_entries()),
+        )
+        self._app_pending = None
+        return await self._async_app_login("start")
+
+    async def _async_app_login(self, action: str, code: str | None = None):
+        """Run one login operation and turn its result into a flow result."""
+        data = self._amazon_data
+        trace = self._app_trace or LoginTrace()
+        self._app_trace = trace
+        client: AppAuthClient | None = None
+        try:
+            timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=20)
+            async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
+                client = AppAuthClient(http, self._app_stores[0], trace, probe=PROBE_MODE)
+                secret = str(data.get(CONF_AMAZON_TOTP_SECRET, "")).strip() or None
+                if action == "otp" and self._app_pending is not None:
+                    outcome = await client.submit_otp(self._app_pending, code or "")
+                elif action == "approval" and self._app_pending is not None:
+                    outcome = await client.resume_after_approval(self._app_pending)
+                    if (
+                        outcome.state is None
+                        and outcome.pending is None
+                        and not outcome.approval_required
+                    ):
+                        # Session lost: new attempt with the stored credentials.
+                        trace = self._app_trace = LoginTrace()
+                        client = AppAuthClient(
+                            http, self._app_stores[0], trace, probe=PROBE_MODE
+                        )
+                        outcome = await client.start_login(
+                            data.get(CONF_USERNAME, ""),
+                            data.get(CONF_PASSWORD, ""),
+                            secret,
+                            self._app_device_name,
+                        )
+                else:
+                    outcome = await client.start_login(
+                        data.get(CONF_USERNAME, ""),
+                        data.get(CONF_PASSWORD, ""),
+                        secret,
+                        self._app_device_name,
+                    )
+                result = await self._async_app_advance(client, outcome)
+        except AppAuthFailure as err:
+            pending = client.last_pending if client is not None else None
+            if err.reason is Reason.OTP_REJECTED and pending is not None:
+                self._app_pending = pending
+                return self._app_show_otp(err.error_key, err.step)
+            return self._app_show_error(err.error_key, err.step)
+        except Exception as err:  # noqa: BLE001 - flow boundary, never leak a traceback
+            _LOGGER.warning(
+                "Amazon app login failed unexpectedly: %s", type(err).__name__
+            )
+            return self._app_show_error("amazon_unknown_error", 0)
+
+        kind = result[0]
+        if kind == "approval":
+            self._app_pending = result[1]
+            return self._app_show_approval()
+        if kind == "otp":
+            self._app_pending = result[1]
+            self._amazon_delivery_text = _APP_DELIVERY_TEXT.get(result[1].delivery, "")
+            if result[2]:
+                return self._app_show_otp("amazon_otp_rejected", 42)
+            return self._app_show_otp(None, 41)
+        self._app_pending = None
+        return await self._async_app_create_entry(result[1])
+
+    async def _async_app_advance(self, client: AppAuthClient, outcome):
+        """Classify a login outcome; complete registration and probe on success."""
+        if outcome.approval_required and outcome.pending is not None:
+            return ("approval", outcome.pending)
+        if outcome.pending is not None:
+            return ("otp", outcome.pending, outcome.rejected)
+        authcode = outcome.state
+        if not isinstance(authcode, _AuthCode):
+            raise AppAuthFailure(Reason.UNKNOWN_PAGE, step=20)
+        reg = await client.register(
+            authcode.code, authcode.code_verifier, authcode.serial, self._app_device_name
+        )
+        home = self._app_stores[0]
+        shops: dict[str, ShopCookies] = {}
+        try:
+            if PROBE_MODE:
+                results = await run_probe(client, client.register_response, reg, self._app_stores)
+                for store, probe in results.items():
+                    winner = probe.winner
+                    if winner is not None and isinstance(winner.cookies, ShopCookies):
+                        shops[store] = winner.cookies
+                # run_probe already removed the registration when nothing worked.
+            else:
+                for store in self._app_stores:
+                    cookies = await client.exchange_cookies(reg, store)
+                    _html, ok = await client.fetch_orders(cookies, store)
+                    if ok:
+                        shops[store] = cookies
+                if not shops:
+                    await client.cleanup_registration(reg)
+        except Exception:
+            await client.cleanup_registration(reg)
+            raise
+        if not shops:
+            raise AppAuthFailure(Reason.EXCHANGE_INSUFFICIENT, step=95)
+        return ("entry", AppState(registrations={home: reg}, shops=shops))
+
+    async def _async_app_create_entry(self, state: AppState):
+        """Create the entry with ``auth_method = "app"`` and the ``amazon_app`` block."""
+        data = {
+            key: value
+            for key, value in self._amazon_data.items()
+            if key not in (CONF_TOKEN, CONF_AMAZON_OTP)
+        }
+        data[CONF_AUTH_METHOD] = AUTH_METHOD_APP
+        data[CONF_AMAZON_APP] = state.to_dict()
+        return await self._async_create_entry(data)
+
+    def _app_log_error_shown(self, error_key: str, step: int) -> None:
+        trace = self._app_trace
+        if trace is None:
+            return
+        try:
+            trace.event(
+                "amazon_error_shown",
+                "fail",
+                reason=error_key.removeprefix("amazon_"),
+                error_key=error_key,
+                from_step=max(0, min(int(step), 99)),
+            )
+        except Exception:  # noqa: BLE001 - logging must never break the flow
+            pass
+
+    def _app_show_error(self, error_key: str, step: int):
+        """Show the credentials form again with a concrete cause (step 99)."""
+        self._app_log_error_shown(error_key, step)
+        if error_key == "amazon_approval_required":
+            return self._app_show_approval(log=False)
+        hint = _APP_FALLBACK_HINT if error_key in _APP_FALLBACK_KEYS else ""
+        return self._show_amazon_login_error(
+            self._amazon_data, False, error_key, fallback_hint=hint
+        )
+
+    def _app_show_otp(self, error_key: str | None, step: int):
+        if error_key:
+            self._app_log_error_shown(error_key, step)
+        return self._show_amazon_otp_form(
+            errors={"base": error_key} if error_key else None
+        )
+
+    def _app_show_approval(self, *, log: bool = True):
+        """Approval step without an input field (the submit button is "OK")."""
+        if log:
+            self._app_log_error_shown("amazon_approval_required", 45)
+        return self.async_show_form(
+            step_id="amazon_approval",
+            data_schema=vol.Schema({}),
+            errors={"base": "amazon_approval_required"},
+            description_placeholders={"provider": PROVIDER_LABELS[self._provider]},
+        )
+
+    async def async_step_amazon_approval(self, user_input=None):
+        """Wait for the approval in the Amazon app or e-mail, then continue (step 46)."""
+        if user_input is None or self._app_pending is None:
+            return self._app_show_approval()
+        return await self._async_app_login("approval")
+
+    async def _async_app_otp_step(self, user_input):
+        if user_input is None:
+            return self._show_amazon_otp_form()
+        if user_input.get(CONF_AMAZON_OTP_NOT_RECEIVED):
+            # Restart with a new correlation id.
+            self._app_pending = None
+            self._app_trace = LoginTrace()
+            return await self._async_app_login("start")
+        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
+        if not otp:
+            return self._show_amazon_otp_form(errors={"base": "amazon_otp_required"})
+        return await self._async_app_login("otp", otp)
 
     async def async_step_dhl_browser(self, user_input=None):
         if user_input is None:

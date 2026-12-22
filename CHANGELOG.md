@@ -7,6 +7,13 @@
 ### Changed
 - "Active shipments" is no longer a diagnostic entity.
 
+## [0.2.0-alpha.1] - Phase 0 (Diagnose-Release, kein Standard-Release)
+### Added
+- Amazon: Experimenteller App-Login (Geräteregistrierung als "Paket-Zentrale", Token-Refresh, Cookie-Tausch) als Phase-0-Prototyp mit Probe-Modus.
+- Amazon: Strukturiertes, maskiertes Debug-Logging mit Korrelations-ID für den Live-Versuch (Logger `custom_components.paket_zentrale.providers.amazon`).
+### Notes
+- Reines Diagnose-Release zur Klärung offener Punkte (OP-1, OP-3). Nicht für den produktiven Einsatz gedacht und kein Standard-Release; HACS-Nutzer sollten diese Vorabversion nicht installieren, sofern sie nicht am Live-Versuch teilnehmen.
+- Das Log nach dem Versuch bitte maskiert bereitstellen (Zeilen mit der Korrelations-ID und `trail=`).
 ## [0.1.53] - 2026-12-22
 
 ### Fixed

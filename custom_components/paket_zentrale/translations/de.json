@@ -61,7 +61,7 @@
       },
       "amazon_otp": {
         "title": "Amazon-Einmalkennwort",
-        "description": "Amazon fordert für diesen Login ein Einmalkennwort an. Wenn kein Code angekommen ist, wähle unten die Option zum erneuten Starten der Anmeldung. Der Code wird nur für diese Anmeldung verwendet und nicht gespeichert.",
+        "description": "Amazon fordert für diesen Login ein Einmalkennwort an. {delivery} Wenn kein Code angekommen ist, wähle unten die Option zum erneuten Starten der Anmeldung. Der Code wird nur für diese Anmeldung verwendet und nicht gespeichert.",
         "data": {
           "amazon_otp": "Amazon-Einmalkennwort",
           "No code received - restart login": "Kein Code erhalten – Anmeldung erneut starten"
@@ -71,6 +71,10 @@
         "title": "Amazon-2FA bestätigen",
         "description": "Drücke OK, um die Amazon-Anmeldung zu starten. Amazon sendet anschließend bei Bedarf ein Einmalkennwort. Gib den Code nach dem Empfang im nächsten Schritt ein.",
         "data": {}
+      },
+      "amazon_approval": {
+        "title": "Amazon-Anmeldung bestätigen",
+        "description": "Amazon verlangt eine Freigabe dieser Anmeldung. Öffne die Amazon-App oder den Link in der E-Mail von Amazon, bestätige die Anmeldung und klicke danach hier auf OK. Das Passwort musst du nicht erneut eingeben."
       }
     },
     "abort": {
@@ -86,11 +90,16 @@
       "No code received - restart login": "Amazon hat keinen Code zugestellt. Starte die Anmeldung erneut, um einen neuen Code anzufordern.",
       "amazon_otp_missing": "Gib das Amazon-Einmalkennwort ein. Ohne diesen Code kann die Anmeldung nicht abgeschlossen werden.",
       "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut.",
-      "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Melde dich zuerst manuell in einem Browser bei Amazon an und löse es, dann versuche es erneut.",
+      "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Löse es manuell, indem du dich im Browser bei Amazon anmeldest, und versuche es dann erneut.",
       "amazon_credentials_rejected": "Amazon hat die Zugangsdaten nicht akzeptiert. Prüfe E-Mail-Adresse und Passwort und versuche es erneut.",
       "amazon_unavailable": "Amazon ist derzeit nicht erreichbar oder hat einen Fehler gemeldet. Versuche es später erneut.",
-      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich in einem Browser bei Amazon an, bestätige eventuelle Hinweise und versuche es erneut.",
-      "amazon_otp_rejected": "Amazon hat den automatisch erzeugten Authenticator-Code nicht akzeptiert. Prüfe das hinterlegte Secret und die Systemzeit und versuche es erneut."
+      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich im Browser bei Amazon an, um Hinweise zu bestätigen, und versuche es dann erneut.",
+      "amazon_otp_rejected": "Amazon hat den Einmalcode nicht akzeptiert. Gib einen aktuellen Code manuell ein oder prüfe den hinterlegten Authentifikator-Schlüssel und die Geräteuhrzeit.",
+      "amazon_approval_required": "Amazon verlangt eine Freigabe dieser Anmeldung. Bestätige sie in der Amazon-App oder über den Link in der E-Mail von Amazon und klicke danach erneut auf OK.",
+      "amazon_registration_failed": "Amazon hat die Geräteregistrierung nicht akzeptiert. Versuche es später erneut oder nutze den Import einer Browser-Sitzung.",
+      "amazon_cookie_exchange_insufficient": "Die App-Anmeldung hat funktioniert, aber Amazon hat die Bestellseite nicht freigegeben. Es wurde kein Eintrag angelegt. Nutze stattdessen den Import einer Browser-Sitzung.",
+      "amazon_totp_secret_invalid": "Der Amazon-Authentifikator-Schlüssel ist ungültig. Prüfe den Base32-Schlüssel; es wurde keine Anfrage an Amazon gesendet.",
+      "amazon_unknown_error": "Bei der Amazon-Anmeldung ist ein unerwarteter Fehler aufgetreten. Die Korrelations-ID steht im Log. Versuche es erneut."
     }
   },
   "options": {

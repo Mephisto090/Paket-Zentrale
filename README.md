@@ -43,6 +43,18 @@ Amazon is implemented as a guarded private-web-session connector for configured 
 
 Amazon OTP/2SV and Captcha pages are detected. Captchas are never bypassed. An expired or challenged session requires reauthentication or importing a fresh session. Amazon's private HTML endpoints are not a stable public API and may change or restrict automated access. Use is subject to Amazon's terms and account security checks. No Amazon app keys or undocumented API credentials are included.
 
+#### Diagnostic pre-release (0.2.0-alpha.1)
+
+This is a Phase 0 diagnostic pre-release of the experimental Amazon app login, not a standard release. To take part in the live test, enable debug logging in `configuration.yaml`:
+
+```yaml
+logger:
+  logs:
+    custom_components.paket_zentrale.providers.amazon: debug
+```
+
+The log lines are masked (no passwords, tokens, cookies, OTPs). Please share the lines with the correlation ID and `trail=` after the attempt.
+
 > Deutscher Text weiter unten. / German text below.
 
 ---
@@ -79,3 +91,15 @@ Die Integration ist nicht mit DHL, Amazon, DPD, GLS, Hermes oder UPS verbunden o
 Amazon ist als vorsichtiger Connector für private Web-Sitzungen der konfigurierten EU-Shops implementiert; Standard ist amazon.de. Unterstützt werden Benutzername/Passwort sowie der Import einer Sitzung als JSON mit Cookies. Bestellverlaufsseiten werden geparst und Bestell-, Artikel-, Sendungs- und Statusdaten in das gemeinsame Paketregister übernommen.
 
 Amazon-OTP/2SV und Captchas werden erkannt. Captchas werden niemals umgangen. Bei einer abgelaufenen oder angeforderten Sitzung ist eine erneute Anmeldung oder der Import einer neuen Sitzung erforderlich. Amazon-interne HTML-Endpunkte sind keine stabile öffentliche API und können sich ändern oder automatisierten Zugriff einschränken. Die Nutzung unterliegt den Amazon-Nutzungsbedingungen und den Sicherheitsprüfungen des Kontos. Es werden keine Amazon-App-Schlüssel oder undokumentierten API-Zugangsdaten mitgeliefert.
+
+#### Diagnose-Vorabversion (0.2.0-alpha.1)
+
+Dies ist ein Phase-0-Diagnose-Release des experimentellen Amazon-App-Logins und kein Standard-Release. Für den Live-Versuch das Debug-Logging in der `configuration.yaml` aktivieren:
+
+```yaml
+logger:
+  logs:
+    custom_components.paket_zentrale.providers.amazon: debug
+```
+
+Die Logzeilen sind maskiert (keine Passwörter, Tokens, Cookies oder OTPs). Nach dem Versuch bitte die Zeilen mit der Korrelations-ID und `trail=` bereitstellen.
