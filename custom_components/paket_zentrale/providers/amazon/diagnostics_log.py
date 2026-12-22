@@ -49,7 +49,7 @@ _TOKEN_BAD_RE = re.compile(r"[^\w.\-:/+\[\]#]")
 _MAX_TEXT = 120
 _MAX_TOKEN = 60
 _MAX_LONG_TEXT = 900
-_MAX_NAMES = 20
+_MAX_NAMES = 40
 _MAX_PATH = 80
 
 
@@ -321,6 +321,21 @@ def _spec(step: int, http: bool, fields: Mapping[str, FieldType] | None = None, 
     return EventSpec(step, http, merged, warn)
 
 
+# Structure of the form of a loaded sign-in page or of a failed POST: path and
+# query KEYS of the action, ``name:type`` of every input (hidden included) and
+# the field names of the request. Never values (requirement 17.5).
+_FORM_DIAG: dict[str, FieldType] = {
+    "form_path": "token", "form_query_keys": "names", "form_fields": "names",
+    "req_fields": "names",
+}
+
+
+def _form_spec(step: int, http: bool, fields: Mapping[str, FieldType] | None = None) -> EventSpec:
+    merged = dict(_FORM_DIAG)
+    merged.update(fields or {})
+    return _spec(step, http, merged)
+
+
 _DELIVERY = ("totp", "sms", "voice", "email", "unknown")
 _OUTCOME = ("continued", "still_pending", "session_lost")
 
@@ -328,22 +343,22 @@ EVENTS: dict[str, EventSpec] = {
     "amazon_login_start": _spec(10, False, {
         "profile": "token", "stores": "count", "has_totp": "bool",
         "flow": ("user", "reauth", "migration"), "probe": "bool"}),
-    "amazon_login_signin_page": _spec(20, True, {
+    "amazon_login_signin_page": _form_spec(20, True, {
         "page": "token", "forms": "names", "req_headers": "names", "start_cookies": "names",
         "language": "token", "assoc_handle": "token", "query_values": "long_text",
         "code_challenge_len": "count", "client_id_len": "count"}),
-    "amazon_login_email_submit": _spec(30, True, {"page": "token"}),
-    "amazon_login_password_submit": _spec(31, True, {"page": "token"}),
-    "amazon_login_device_select": _spec(40, True, {"kind": ("totp", "sms", "voice", "unknown")}),
+    "amazon_login_email_submit": _form_spec(30, True, {"page": "token"}),
+    "amazon_login_password_submit": _form_spec(31, True, {"page": "token"}),
+    "amazon_login_device_select": _form_spec(40, True, {"kind": ("totp", "sms", "voice", "unknown")}),
     "amazon_login_otp_detect": _spec(41, False, {
         "otp_kind": ("mfa", "cvf"), "method": ("auto_totp", "manual"), "delivery": _DELIVERY}),
-    "amazon_login_otp_submit": _spec(42, True, {
+    "amazon_login_otp_submit": _form_spec(42, True, {
         "attempt": "count", "window": ("current", "adjacent", "manual"), "page": "token"}),
-    "amazon_login_cvf_start": _spec(43, True, {"page": "token"}),
-    "amazon_login_cvf_code": _spec(44, True, {"page": "token"}),
+    "amazon_login_cvf_start": _form_spec(43, True, {"page": "token"}),
+    "amazon_login_cvf_code": _form_spec(44, True, {"page": "token"}),
     "amazon_login_approval_required": _spec(45, False, {
         "page": "token", "after_step": "step", "markers": ("alert", "form", "both")}),
-    "amazon_login_approval_retry": _spec(46, True, {"page": "token", "outcome": _OUTCOME}),
+    "amazon_login_approval_retry": _form_spec(46, True, {"page": "token", "outcome": _OUTCOME}),
     "amazon_login_authcode": _spec(50, False, {
         "authcode": ("present", "absent"), "source": ("location", "history")}),
     "amazon_register": _spec(60, True, {"cookies_in_response": "count", "token_keys": "names"}),

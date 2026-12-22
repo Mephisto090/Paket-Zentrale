@@ -37,7 +37,7 @@ from .app_models import (
 )
 from .auth import _FormParser, _HiddenParser, _select_form
 from .client import ORDER_HISTORY
-from .diagnostics_log import HttpRecord, LoginTrace, summarize_html, summarize_json
+from .diagnostics_log import HttpRecord, LoginTrace, safe_url, summarize_html, summarize_json
 from .parser import detect_auth_state, parse_orders
 
 # --- Profile "alexa_ios" (values read from aioamazondevices 18.x, const/http.py) ---
@@ -197,6 +197,8 @@ _SIGNIN_FORM_PAGES = frozenset({
     PageClass.EMAIL_FORM, PageClass.PASSWORD_FORM, PageClass.DEVICE_SELECT,
     PageClass.MFA, PageClass.CVF,
 })
+_EMAIL_NAMES = frozenset({"email", "ap_email"})
+_PASSWORD_NAMES = frozenset({"password", "ap_password"})
 _MFA_FORM_IDS = frozenset({"auth-mfa-form", "verification-code-form"})
 _ERROR_IDS = frozenset(
     {"auth-error-message-box", "auth-warning-message-box", "ap_error_page_message"}
@@ -212,8 +214,11 @@ class _PageFeatures(_HTMLParser):
         self.form_ids: set[str] = set()
         self.forms = 0
         self.input_names: set[str] = set()
+        #: Names/ids of inputs that are not ``type=hidden`` (what a user sees).
+        self.visible_names: set[str] = set()
         self.captcha_img = False
         self.js_text = False
+        self.error_box_visible = False
         self._skip = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -221,14 +226,19 @@ class _PageFeatures(_HTMLParser):
         elem_id = a.get("id", "")
         if elem_id:
             self.ids.add(elem_id)
+            if elem_id in _ERROR_IDS and "a-hidden" not in a.get("class", "").split():
+                self.error_box_visible = True
         if tag == "form":
             self.forms += 1
             if elem_id:
                 self.form_ids.add(elem_id)
         elif tag == "input":
+            hidden = a.get("type", "").strip().lower() == "hidden"
             for key in ("name", "id"):
                 if a.get(key):
                     self.input_names.add(a[key])
+                    if not hidden:
+                        self.visible_names.add(a[key])
         elif tag == "img" and a.get("alt", "").strip().lower() == "captcha":
             self.captcha_img = True
         elif tag in ("script", "style"):
@@ -272,15 +282,42 @@ def classify_login_page(html: str, url: str) -> PageClass:
         return PageClass.DEVICE_SELECT
     if "cvf-page-content" in f.ids:
         return PageClass.CVF
-    if "password" in f.input_names or "ap_password" in f.input_names:
+    # The new flow (``/ax/claim``) collects the e-mail first and the password on
+    # a following page. A form that shows an e-mail field is therefore an
+    # e-mail form even if it also carries a password input (live finding with
+    # 0.2.0-alpha.3); the reference does the same (e-mail field checked first).
+    # A hidden ``email`` input (prefilled on the password page) does not count.
+    if f.visible_names & _EMAIL_NAMES:
+        return PageClass.EMAIL_FORM
+    if f.input_names & _PASSWORD_NAMES:
         return PageClass.PASSWORD_FORM
-    if "email" in f.input_names or "ap_email" in f.input_names:
+    if f.input_names & _EMAIL_NAMES:
         return PageClass.EMAIL_FORM
     if f.ids & _ERROR_IDS:
         return PageClass.ERROR_MESSAGE
     if f.forms == 0 and ("auth-js-alert-box" in f.ids or f.js_text):
         return PageClass.JS_WALL
     return PageClass.UNKNOWN
+
+
+def _page_features(html: str) -> _PageFeatures:
+    f = _PageFeatures()
+    try:
+        f.feed(html or "")
+        f.close()
+    except Exception:  # noqa: BLE001 - malformed markup must never raise
+        pass
+    return f
+
+
+def _error_box_present(html: str) -> bool:
+    """True if the page shows an Amazon error/warning box (not a hidden one)."""
+    return _page_features(html).error_box_visible
+
+
+def _asks_for(html: str, names: frozenset[str]) -> bool:
+    """True if the page has an input named (or with id) one of ``names``."""
+    return bool(_page_features(html).input_names & names)
 
 
 # --- Login state machine (AppAuthClient.start_login/submit_otp/...) ----------
@@ -292,6 +329,23 @@ REQUEST_TIMEOUT = ClientTimeout(total=30, connect=10, sock_read=20)
 MAX_REDIRECTS = 8
 
 _OTP_FIELD_CANDIDATES = ("otpCode", "otpcode", "code", "verificationCode")
+
+#: Event name per step, used to log a failure with the step that actually failed.
+_STEP_EVENTS = {
+    20: "amazon_login_signin_page",
+    30: "amazon_login_email_submit",
+    31: "amazon_login_password_submit",
+    40: "amazon_login_device_select",
+    42: "amazon_login_otp_submit",
+    43: "amazon_login_cvf_start",
+    44: "amazon_login_cvf_code",
+    46: "amazon_login_approval_retry",
+}
+
+#: Pages on which an Amazon error box after a credential POST means "rejected".
+_CREDENTIAL_PAGES = frozenset({
+    PageClass.EMAIL_FORM, PageClass.PASSWORD_FORM, PageClass.ERROR_MESSAGE,
+})
 
 
 @dataclass
@@ -550,11 +604,12 @@ class AppAuthClient:
                 "amazon_login_signin_page", reason, error_key=reason_key(reason),
                 record=record, page=page.value, forms=self._form_ids(html),
                 summary=summarize_html(html, self.trace.secrets), **request_diag,
+                **self._form_diag(html, final_url),
             )
             raise AppAuthFailure(reason, step=20, http_status=status)
         self.trace.http(
             "amazon_login_signin_page", record, page=page.value, forms=self._form_ids(html),
-            **request_diag,
+            **request_diag, **self._form_diag(html, final_url),
         )
         outcome = await self._handle_page(
             html, final_url, page, code_verifier, serial,
@@ -591,10 +646,21 @@ class AppAuthClient:
             self.trace.failure(event, reason, error_key=reason_key(reason), exc=type(err).__name__)
             raise AppAuthFailure(reason, step=step) from err
         page = classify_login_page(html, final_url)
+        if (
+            record.status is not None and record.status >= 400
+            and page not in (PageClass.MFA, PageClass.CVF, PageClass.ERROR_MESSAGE)
+        ):
+            self._raise_post_failure(
+                event, step, html, final_url, record, page, form,
+                extra={"attempt": attempt, "window": window} if step == 42 else None,
+            )
+        diag = self._form_diag(html, final_url)
         if step == 42:
-            self.trace.http(event, record, attempt=attempt, window=window, page=page.value)
+            self.trace.http(
+                event, record, attempt=attempt, window=window, page=page.value, **diag,
+            )
         else:
-            self.trace.http(event, record, page=page.value)
+            self.trace.http(event, record, page=page.value, **diag)
         if page in (PageClass.MFA, PageClass.CVF, PageClass.ERROR_MESSAGE):
             # Rejected: caller decides on a neighbour-window retry (step 42)
             # or reports amazon_otp_rejected (manual / cvf code).
@@ -612,6 +678,7 @@ class AppAuthClient:
         return await self._handle_page(
             html, final_url, page, pending.code_verifier, pending.serial,
             email=None, password=None, totp_secret=None, pending_hint=pending,
+            origin_step=step,
         )
 
     async def resume_after_approval(self, pending: PendingMfa) -> LoginOutcome:
@@ -632,6 +699,7 @@ class AppAuthClient:
         if page is PageClass.APPROVAL_ALERT:
             self.trace.http(
                 "amazon_login_approval_retry", record, page=page.value, outcome="still_pending",
+                **self._form_diag(html, final_url),
             )
             return LoginOutcome(approval_required=True, pending=pending)
         if page in (
@@ -650,6 +718,7 @@ class AppAuthClient:
         return await self._handle_page(
             html, final_url, page, pending.code_verifier, pending.serial,
             email=None, password=None, totp_secret=None, pending_hint=pending,
+            origin_step=46,
         )
 
     # -- token operations (task 3.7) --------------------------------------
@@ -1179,11 +1248,21 @@ class AppAuthClient:
         password: str | None,
         totp_secret: str | None,
         pending_hint: PendingMfa | None = None,
+        origin_step: int = 20,
+        email_sent: bool = False,
+        password_sent: bool = False,
     ) -> LoginOutcome:
+        """Act on one classified page.
+
+        ``origin_step`` is the step whose request produced this page. Failures
+        that are only recognised here (CAPTCHA, error page, unknown page) are
+        logged with that step and its event, not with step 20.
+        """
+        origin_event = _STEP_EVENTS.get(origin_step, "amazon_login_signin_page")
         if page is PageClass.CAPTCHA:
             reason = Reason.CAPTCHA
-            self.trace.failure("amazon_login_signin_page", reason, error_key=reason_key(reason))
-            raise AppAuthFailure(reason, step=20)
+            self.trace.failure(origin_event, reason, error_key=reason_key(reason))
+            raise AppAuthFailure(reason, step=origin_step)
         if page is PageClass.APPROVAL_ALERT:
             pending = PendingMfa(
                 kind="approval", post_url=url, referer=url,
@@ -1197,35 +1276,44 @@ class AppAuthClient:
                 after_step=0, markers="both",
             )
             return LoginOutcome(pending=pending, approval_required=True)
+        if page is PageClass.EMAIL_FORM and password_sent:
+            # The password was accepted for submission but Amazon asks for the
+            # e-mail again: not a wrong password, an unexpected page.
+            return self._unknown_page(html, url, step=31)
+        if page is PageClass.EMAIL_FORM and email_sent:
+            # Page after the e-mail POST. A password input means the password
+            # page (the new flow may keep a visible e-mail field there);
+            # anything else means the e-mail was not accepted.
+            if _error_box_present(html) or not _asks_for(html, _PASSWORD_NAMES):
+                return self._reject_credentials("amazon_login_email_submit", 30)
+            page = PageClass.PASSWORD_FORM
         if page is PageClass.EMAIL_FORM:
             if email is None:
                 return self._unknown_page(html, url, step=30)
-            action, form = self._prepare_form(html, url)
-            form["email"] = email
+            action, form = self._credential_form(html, url, "email", email)
             html2, url2, page2 = await self._submit(
                 action, form, "amazon_login_email_submit", step=30, referer=url,
             )
+            if page2 in _CREDENTIAL_PAGES and _error_box_present(html2):
+                return self._reject_credentials("amazon_login_email_submit", 30)
             return await self._handle_page(
                 html2, url2, page2, code_verifier, serial,
                 email=email, password=password, totp_secret=totp_secret,
+                origin_step=30, email_sent=True,
             )
         if page is PageClass.PASSWORD_FORM:
             if password is None:
                 return self._unknown_page(html, url, step=31)
-            action, form = self._prepare_form(html, url)
-            form["password"] = password
+            action, form = self._credential_form(html, url, "password", password)
             html2, url2, page2 = await self._submit(
                 action, form, "amazon_login_password_submit", step=31, referer=url,
             )
             if page2 is PageClass.ERROR_MESSAGE or page2 is PageClass.PASSWORD_FORM:
-                reason = Reason.CREDENTIALS_REJECTED
-                self.trace.failure(
-                    "amazon_login_password_submit", reason, error_key=reason_key(reason),
-                )
-                raise AppAuthFailure(reason, step=31)
+                return self._reject_credentials("amazon_login_password_submit", 31)
             return await self._handle_page(
                 html2, url2, page2, code_verifier, serial,
                 email=email, password=password, totp_secret=totp_secret,
+                origin_step=31, email_sent=email_sent, password_sent=True,
             )
         if page is PageClass.DEVICE_SELECT:
             action, form, kind = self._prepare_device_select(html, url)
@@ -1236,30 +1324,29 @@ class AppAuthClient:
             return await self._handle_page(
                 html2, url2, page2, code_verifier, serial,
                 email=email, password=password, totp_secret=totp_secret,
+                origin_step=40, email_sent=email_sent, password_sent=password_sent,
             )
         if page in (PageClass.MFA, PageClass.CVF):
             return await self._start_otp(html, url, page, code_verifier, serial, totp_secret)
         if page is PageClass.CODE_REDIRECT:
             return self._authcode_outcome(url, code_verifier, serial)
         if page is PageClass.ERROR_MESSAGE:
-            reason = Reason.CREDENTIALS_REJECTED
-            self.trace.failure(
-                "amazon_login_signin_page", reason, error_key=reason_key(reason),
-            )
-            raise AppAuthFailure(reason, step=20)
-        return self._unknown_page(html, url, step=20)
+            return self._reject_credentials(origin_event, origin_step)
+        return self._unknown_page(html, url, step=origin_step)
+
+    def _reject_credentials(self, event: str, step: int) -> LoginOutcome:
+        reason = Reason.CREDENTIALS_REJECTED
+        self.trace.failure(event, reason, error_key=reason_key(reason))
+        raise AppAuthFailure(reason, step=step)
 
     def _unknown_page(self, html: str, url: str, *, step: int) -> LoginOutcome:
         page = classify_login_page(html, url)
         reason = Reason.JS_WALL if page is PageClass.JS_WALL else Reason.UNKNOWN_PAGE
-        event = {
-            20: "amazon_login_signin_page", 30: "amazon_login_email_submit",
-            31: "amazon_login_password_submit", 40: "amazon_login_device_select",
-            42: "amazon_login_otp_submit",
-        }.get(step, "amazon_login_signin_page")
+        event = _STEP_EVENTS.get(step, "amazon_login_signin_page")
         self.trace.failure(
             event, reason, error_key=reason_key(reason),
             summary=summarize_html(html, self.trace.secrets),
+            **self._form_diag(html, url),
         )
         raise AppAuthFailure(reason, step=step)
 
@@ -1345,12 +1432,76 @@ class AppAuthClient:
             return []
         return [f.id for f in forms if f.id][:10]
 
-    def _prepare_form(self, html: str, url: str) -> tuple[str, dict[str, str]]:
+    def _credential_form(
+        self, html: str, url: str, kind: Literal["email", "password"], value: str,
+    ) -> tuple[str, dict[str, str]]:
+        """Action URL and fields for the e-mail or the password POST.
+
+        The action is resolved against the URL of the page (a relative action
+        such as ``/ax/claim?arb=...`` keeps its query; an empty action posts
+        to the page URL like a browser). All hidden and prefilled fields of
+        the form are sent. The e-mail step never carries a password input and
+        no unchecked checkbox is sent.
+        """
         forms = _FormParser.parse(html)
         form = _select_form(forms)
+        names = _EMAIL_NAMES if kind == "email" else _PASSWORD_NAMES
         if form is None:
-            return url, {}
-        return urljoin(url, form.action or ""), dict(form.fields)
+            return url, {kind: value}
+        fields = dict(form.fields)
+        for name, (input_type, _value) in form.inputs.items():
+            if input_type == "checkbox" or (
+                kind == "email"
+                and (input_type == "password" or name.casefold() in _PASSWORD_NAMES)
+            ):
+                fields.pop(name, None)
+        field_name = next((n for n in form.inputs if n.casefold() in names), kind)
+        fields[field_name] = value
+        return urljoin(url, form.action or ""), fields
+
+    def _form_diag(self, html: str, url: str) -> dict[str, object]:
+        """Structure of the form to submit: path, query keys, field name:type (no values)."""
+        try:
+            form = _select_form(_FormParser.parse(html))
+        except Exception:  # noqa: BLE001 - diagnostics must never break the login
+            form = None
+        if form is None:
+            return {"form_path": "-", "form_query_keys": [], "form_fields": []}
+        target = safe_url(urljoin(url, form.action or ""), self.trace.secrets)
+        return {
+            "form_path": target.path,
+            "form_query_keys": list(target.query_keys),
+            "form_fields": [f"{name}:{kind}" for name, (kind, _v) in form.inputs.items()],
+        }
+
+    def _raise_post_failure(  # noqa: PLR0913
+        self,
+        event: str,
+        step: int,
+        html: str,
+        final_url: str,
+        record: HttpRecord,
+        page: PageClass,
+        form: Mapping[str, str],
+        *,
+        extra: dict[str, object] | None = None,
+    ) -> None:
+        """Log a POST that answered HTTP >= 400 under its own step, then raise."""
+        status = record.status
+        reason = classify_response(
+            "login", status, record.content_type or "", None, page.value,
+        )
+        if reason is None or (
+            reason is Reason.UNAVAILABLE and status is not None and status < 500
+        ):
+            # A 4xx on our own form POST is a request/page problem, never an outage.
+            reason = Reason.UNKNOWN_PAGE
+        self.trace.failure(
+            event, reason, error_key=reason_key(reason), record=record, page=page.value,
+            summary=summarize_html(html, self.trace.secrets),
+            req_fields=sorted(form), **self._form_diag(html, final_url), **(extra or {}),
+        )
+        raise AppAuthFailure(reason, step=step, http_status=status)
 
     def _prepare_device_select(self, html: str, url: str) -> tuple[str, dict[str, str], str]:
         forms = _FormParser.parse(html)
@@ -1386,6 +1537,7 @@ class AppAuthClient:
                 verify_form.update(form.fields)
             verify_form.pop("undefined", None)
             verify_form["otpCode"] = ""
+            verify_form["mfaSubmit"] = "Submit"  # sent by the reference (aioamazondevices)
             verify_form["rememberDevice"] = "false"
             action = form.action if form is not None else ""
             return urljoin(url, action or ""), verify_form
@@ -1430,6 +1582,14 @@ class AppAuthClient:
         extra_fields: dict[str, object] | None = None,
     ) -> tuple[str, str, PageClass]:
         """POST a form, classify the response and write exactly one trace line."""
+        if not is_allowed_url(url, self._stores):
+            # Never send credentials or codes to a host outside the allowlist.
+            reason = Reason.UNKNOWN_PAGE
+            self.trace.failure(
+                event, reason, error_key=reason_key(reason), req_fields=sorted(form),
+                **(extra_fields or {}),
+            )
+            raise AppAuthFailure(reason, step=step)
         headers = self._headers(url, referer)
         headers["Content-Type"] = "application/x-www-form-urlencoded"
         if cookies:
@@ -1438,10 +1598,20 @@ class AppAuthClient:
             html, final_url, record = await self._request("POST", url, headers=headers, data=form)
         except (ClientError, TimeoutError) as err:
             reason = Reason.UNAVAILABLE
-            self.trace.failure(event, reason, error_key=reason_key(reason), exc=type(err).__name__)
+            self.trace.failure(
+                event, reason, error_key=reason_key(reason), exc=type(err).__name__,
+                req_fields=sorted(form),
+            )
             raise AppAuthFailure(reason, step=step) from err
         page = classify_login_page(html, final_url)
-        self.trace.http(event, record, page=page.value, **(extra_fields or {}))
+        if record.status is not None and record.status >= 400:
+            self._raise_post_failure(
+                event, step, html, final_url, record, page, form, extra=extra_fields,
+            )
+        self.trace.http(
+            event, record, page=page.value, **(extra_fields or {}),
+            **self._form_diag(html, final_url),
+        )
         return html, final_url, page
 
     async def _request(
