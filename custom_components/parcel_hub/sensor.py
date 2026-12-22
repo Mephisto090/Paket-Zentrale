@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -231,7 +231,7 @@ class _NextDeliverySensor(_Base):
 
     _attr_translation_key = "next_delivery"
     _attr_icon = "mdi:truck-delivery-outline"
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_device_class = SensorDeviceClass.DATE
 
     @property
     def unique_id(self) -> str:
@@ -252,9 +252,9 @@ class _NextDeliverySensor(_Base):
         return min(candidates, key=lambda item: item[0]) if candidates else None
 
     @property
-    def native_value(self) -> datetime | None:
+    def native_value(self) -> date | None:
         result = self._next()
-        return result[0] if result else None
+        return dt_util.as_local(result[0]).date() if result else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -268,6 +268,7 @@ class _NextDeliverySensor(_Base):
             ATTR_TRACKING_NUMBER: parcel.get("tracking_number"),
             ATTR_STATUS_TEXT: parcel.get("status_text"),
             ATTR_DELIVERY_WINDOW: parcel.get("delivery_window"),
+            ATTR_ESTIMATED_DELIVERY: parcel.get("estimated_delivery"),
         }
 
 

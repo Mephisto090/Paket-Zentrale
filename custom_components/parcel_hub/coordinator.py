@@ -73,7 +73,9 @@ def _registry_merge_details(registry: object) -> dict[str, object]:
     def _count(value: object) -> int:
         return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
+    extra = {"enriched": _count(merge.get("enriched"))} if "enriched" in merge else {}
     return {
+        **extra,
         "new": _count(merge.get("new")),
         "updated": _count(merge.get("updated")),
         "unchanged": _count(merge.get("unchanged")),

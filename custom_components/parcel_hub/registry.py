@@ -145,6 +145,7 @@ class ParcelRegistry:
             "duplicates_folded": 0,
             "duplicate_groups": 0,
             "max_group_size": 1,
+            "enriched": 0,
         }
         folded_groups: set[str] = set()
         amazon_index: dict[str, set[str]] = {}
@@ -180,6 +181,7 @@ class ParcelRegistry:
                     previous = None
             existing = self._parcels.get(identity)
             snapshot = parcel.as_dict(include_secret=True)
+            parcel_dict = dict(snapshot)
 
             # DHL can keep an old shipment in the account list while returning
             # no detail history. Never let that empty snapshot resurrect an
@@ -211,6 +213,24 @@ class ParcelRegistry:
                 # turn a previously active shipment into a delivered one.
                 # Preserve the last trustworthy active snapshot.
                 snapshot = dict(previous)
+            elif (
+                previous
+                and parcel.provider == "amazon"
+                and not previous.get("archived", False)
+                and previous_status in terminal_statuses
+                and parcel.status == previous_status
+            ):
+                # Terminal Amazon entry, same status: keep the old snapshot but
+                # fill fields it lacks from the fresh parse.
+                snapshot = dict(previous)
+                filled = False
+                for field_name in ("description", "status_time", "tracking_number"):
+                    fresh = parcel_dict.get(field_name)
+                    if not snapshot.get(field_name) and fresh:
+                        snapshot[field_name] = fresh
+                        filled = True
+                if filled:
+                    stats["enriched"] += 1
             elif previous and (
                 previous.get("archived", False)
                 or (
@@ -224,6 +244,15 @@ class ParcelRegistry:
                 snapshot = dict(previous)
             elif previous and previous.get("history") and not parcel.history:
                 snapshot["history"] = previous["history"]
+            if (
+                previous
+                and parcel.provider == "amazon"
+                and previous.get("terminal_since")
+                and "terminal_since" not in snapshot
+                and snapshot.get("status") in terminal_statuses
+            ):
+                # Internal archive fallback marker must survive a replaced snapshot.
+                snapshot["terminal_since"] = previous["terminal_since"]
 
             if existing is None:
                 stats["new"] += 1
@@ -275,6 +304,22 @@ class ParcelRegistry:
                 status_time = None
             if status_time and status_time.tzinfo is None:
                 status_time = status_time.replace(tzinfo=timezone.utc)
+            if (
+                status_time is None
+                and parcel.get("provider") == "amazon"
+            ):
+                # Amazon fallback: no delivery time known, so age the entry
+                # from the moment the register first saw it as terminal.
+                raw_since = parcel.get("terminal_since")
+                try:
+                    status_time = datetime.fromisoformat(raw_since) if raw_since else None
+                except (ValueError, TypeError):
+                    status_time = None
+                if status_time is None:
+                    parcel["terminal_since"] = dt_util.utcnow().isoformat()
+                    continue
+                if status_time.tzinfo is None:
+                    status_time = status_time.replace(tzinfo=timezone.utc)
             if status_time and status_time <= cutoff:
                 parcel["archived"] = True
                 changed += 1

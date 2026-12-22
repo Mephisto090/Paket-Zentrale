@@ -219,7 +219,8 @@ NORMALIZE_GOLD = [
     ("Retoure", STATUS_RETURNING, "Returning"),
     ("Return started", STATUS_RETURNING, "Returning"),
     ("Problem", STATUS_PROBLEM, "Problem"),
-    ("Nicht zugestellt", STATUS_DELIVERED, "Delivered"),  # beobachtet: "zugestellt" hat Vorrang
+    # amazon-order-details-fix (Bug 1, Req. 2.3): früher "delivered", jetzt "problem"
+    ("Nicht zugestellt", STATUS_PROBLEM, "Problem"),
     ("Shipped", STATUS_IN_TRANSIT, "In transit"),
     ("Unterwegs", STATUS_IN_TRANSIT, "In transit"),
     ("Preparing", STATUS_PREPARING, "Preparing"),

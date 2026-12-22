@@ -27,7 +27,7 @@ import asyncio
 import copy
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 from hypothesis import HealthCheck, given, settings
@@ -623,6 +623,28 @@ def test_next_delivery_uses_earliest_active_estimate():
     result = sensor._next()
     assert result is not None
     assert result[1]["order_number"] == "302-0000002-0000002"
+    value = sensor.native_value
+    assert type(value) is date and value == near.date()
+    assert sensor.extra_state_attributes["estimated_delivery"] == near.isoformat()
+    assert sensor.device_class == "date"
+
+
+def test_next_delivery_empty_state_is_none():
+    sensor = _NextDeliverySensor.__new__(_NextDeliverySensor)
+    sensor.coordinator = SimpleNamespace(registry=_registry())
+    assert sensor.native_value is None
+    assert sensor.extra_state_attributes == {}
+
+
+def test_next_delivery_midnight_today_is_still_today():
+    registry = _registry()
+    midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    registry.merge([Parcel("amazon", f"{STORE}:302-0000009-0000009",
+                           order_number="302-0000009-0000009",
+                           status=STATUS_IN_TRANSIT, estimated_delivery=midnight)])
+    sensor = _NextDeliverySensor.__new__(_NextDeliverySensor)
+    sensor.coordinator = SimpleNamespace(registry=registry)
+    assert sensor.native_value == midnight.date()
 
 
 # --------------------------------------------------------------------------

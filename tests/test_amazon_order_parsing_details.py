@@ -242,7 +242,9 @@ def test_summarize_order_cards_limits_to_ten_but_counts_all():
 
 
 def test_summarize_order_cards_empty_and_non_string():
-    assert dl.summarize_order_cards("<html></html>") == {"cards": 0, "shown": 0, "items": []}
+    assert dl.summarize_order_cards("<html></html>") == {
+        "cards": 0, "shown": 0, "digital_skipped": "0", "items": [],
+    }
     assert dl.summarize_order_cards(None)["cards"] == 0  # type: ignore[arg-type]
 
 

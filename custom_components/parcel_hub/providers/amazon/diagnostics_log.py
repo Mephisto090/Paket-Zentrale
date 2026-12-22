@@ -33,10 +33,15 @@ from .parser import (
     _DELIVERY_KEYWORD,
     _clean,
     _delivery_day_ex,
+    _count_digital_cards,
+    _delivered_date,
     _delivery_window,
     _describe,
+    _product_links,
     _segment_status,
     _split_order_cards,
+    _status_blocks,
+    _tidy_title,
     _track,
 )
 
@@ -389,6 +394,66 @@ def _safe_source(func: Any) -> str:
         return "none"
 
 
+_MAX_PATTERNS = 5
+_MAX_BLOCKS = 5
+# Path segments that may appear unchanged in a link pattern. Everything else
+# (ASINs, IDs, unknown words) becomes ``*``.
+_PATH_ALLOWED = frozenset({"dp", "gp", "product", "aw", "d", "-", "slredirect"})
+_LANG_SEGMENT_RE = re.compile(r"[a-z]{2}\Z")
+_STATUS_LABELS = frozenset({
+    "delivered", "out_for_delivery", "returning", "problem", "in_transit",
+    "preparing", "ordered", "unknown",
+})
+
+
+def _path_pattern(path: str) -> str:
+    """Path without IDs and query, e.g. ``/dp/*``."""
+    parts: list[str] = []
+    for segment in path.split("/"):
+        if not segment:
+            continue
+        key = segment.casefold()
+        if key in _PATH_ALLOWED or _LANG_SEGMENT_RE.match(key):
+            parts.append(key)
+        else:
+            parts.append("*")
+    return "/" + "/".join(parts) if parts else "/"
+
+
+def _link_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
+    """Counts and masked path patterns of the product links of a card."""
+    try:
+        links = _product_links(segment)
+    except Exception:  # noqa: BLE001 - diagnostics must never break the flow
+        links = []
+    with_text = [link for link in links if _tidy_title(link.text)]
+    attr_only = [
+        link for link in links
+        if not _tidy_title(link.text)
+        and _tidy_title(link.title_attr or link.aria_label or link.img_alt)
+    ]
+    patterns: list[str] = []
+    for link in links:
+        pattern = _m(_path_pattern(link.href_path), secrets, _MAX_PATH)
+        if pattern not in patterns and len(patterns) < _MAX_PATTERNS:
+            patterns.append(pattern)
+    return {
+        "product_links": fmt_count(len(links)),
+        "product_links_text": fmt_count(len(with_text)),
+        "product_links_attr_only": fmt_count(len(attr_only)),
+        "link_patterns": patterns,
+    }
+
+
+def _block_markers(segment: str) -> list[str]:
+    """Status markers per shipment block from the fixed vocabulary."""
+    try:
+        blocks = _status_blocks(segment)
+    except Exception:  # noqa: BLE001
+        return []
+    return [block.status for block in blocks[:_MAX_BLOCKS] if block.status in _STATUS_LABELS]
+
+
 def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
     parser = _CardStructure()
     try:
@@ -407,7 +472,11 @@ def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
     delivery_source = _safe_source(lambda: _delivery_day_ex(segment, datetime.now())[1])
     window_source = _safe_source(lambda: _delivery_window(segment)[1])
     status_marker = _safe_source(lambda: _segment_status(segment)[0])
+    status_time_source = _safe_source(lambda: _delivered_date(segment, datetime.now())[1])
     return {
+        **_link_summary(segment, secrets),
+        "blocks": _block_markers(segment),
+        "status_time_source": _m(status_time_source, secrets, _MAX_TOKEN),
         "title_source": _m(title_source, secrets, _MAX_TOKEN),
         "tracking_source": _m(tracking_source, secrets, _MAX_TOKEN),
         "delivery_source": _m(delivery_source, secrets, _MAX_TOKEN),
@@ -443,9 +512,14 @@ def summarize_order_cards(html: str, secrets: Iterable[str] = ()) -> dict[str, o
     except Exception:  # noqa: BLE001 - diagnostics must never break the flow
         segments = []
     cards = [_card_summary(segment, secret_list) for _order_id, segment in segments[:_MAX_CARDS]]
+    try:
+        digital = _count_digital_cards(html)
+    except Exception:  # noqa: BLE001
+        digital = 0
     return {
         "cards": len(segments),
         "shown": len(cards),
+        "digital_skipped": fmt_count(digital),
         "items": cards,
     }
 
