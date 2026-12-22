@@ -101,6 +101,38 @@ def test_h1_refresh_request_matches_reference_without_client_secret(refresh):
     assert "Authorization" not in kwargs["headers"]
 
 
+# ---------------------------------------------------------------- Fehlerklassifikation
+@PBT
+@given(
+    status=st.sampled_from([400, 401, 403]),
+    error=st.sampled_from(
+        ["invalid_grant", "invalid_request", "invalid_client", "unauthorized_client"]
+    ),
+)
+def test_permanent_oauth_error_triggers_reauth(status, error):
+    held = _refresh(
+        lambda m, u, k: FakeResponse(status=status, json_data={"error": error}), _expired()
+    )
+    assert isinstance(held.get("error"), ProviderAuthError)
+
+
+@PBT
+@given(status=st.sampled_from([400, 401, 403]))
+def test_rejection_without_oauth_error_stays_unavailable(status):
+    session = _expired()
+    held = _refresh(lambda m, u, k: FakeResponse(status=status, json_data={}), session)
+    assert isinstance(held.get("error"), ProviderUnavailable)
+    assert held["auth"].session.refresh_token == "refresh-alt"
+
+
+def test_other_oauth_error_stays_unavailable():
+    held = _refresh(
+        lambda m, u, k: FakeResponse(status=400, json_data={"error": "server_error"}),
+        _expired(),
+    )
+    assert isinstance(held.get("error"), ProviderUnavailable)
+
+
 # ---------------------------------------------------------------- H2 / H5 (1.11 / 2.9)
 def _entry(token: dict | None) -> SimpleNamespace:
     data = {"provider": "dhl", "dhl_client_id": "client-test", "dhl_login_code": None}

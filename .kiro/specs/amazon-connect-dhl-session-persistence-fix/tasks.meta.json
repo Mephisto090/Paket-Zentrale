@@ -153,6 +153,11 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797932802154
+      },
+      {
+        "executionId": "dfe5500e-5a4f-48b2-9be8-43aceb028193",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797935328870
       }
     ],
     "3.8 Bedingt: Refresh-Header an Referenz angleichen (D4, nur bei bestätigtem H1)": [
@@ -160,6 +165,11 @@
         "executionId": "d972df64-13ef-4b93-af54-aa48e3f211da",
         "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
         "timestamp": 1797931131777
+      },
+      {
+        "executionId": "dfe5500e-5a4f-48b2-9be8-43aceb028193",
+        "chatSessionId": "sess_243ddd8d-6e3b-4f2c-b2f0-b0ce0304a49a",
+        "timestamp": 1797935334085
       }
     ],
     "3.9 Bedingt: Sofortige Persistierung nach Refresh (D5, nur bei bestätigtem H2)": [

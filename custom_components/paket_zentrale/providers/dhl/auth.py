@@ -22,6 +22,11 @@ REDIRECT_URI = "dhllogin://de.deutschepost.dhl/login"
 AUTHORIZE_URL = "https://login.dhl.de/af5f9bb6-27ad-4af4-9445-008e7a5cddb8/login/authorize"
 
 
+_PERMANENT_OAUTH_ERRORS = frozenset(
+    {"invalid_grant", "invalid_request", "invalid_client", "unauthorized_client"}
+)
+
+
 def create_pkce_pair() -> tuple[str, str]:
     """Create a PKCE verifier and S256 challenge for one login attempt."""
     verifier = secrets.token_urlsafe(64)
@@ -207,10 +212,13 @@ class DHLAuth:
             "Accept": "application/json",
             "Content-Type": "application/x-www-form-urlencoded",
         }
+        # Privater Zugang (H1 bestätigt): ohne Secret keinen Authorization-Header
+        # senden, DHL lehnt Basic base64(client_id:) mit invalid_request ab.
         secret = self.config.get("dhl_client_secret") or ""
-        headers["Authorization"] = "Basic " + base64.b64encode(
-            f"{client_id}:{secret}".encode()
-        ).decode()
+        if secret:
+            headers["Authorization"] = "Basic " + base64.b64encode(
+                f"{client_id}:{secret}".encode()
+            ).decode()
         _LOGGER.debug(
             "DHL refresh start: token_present=%s refresh_token_present=%s "
             "expires_at_in_past=%s",
@@ -228,14 +236,14 @@ class DHLAuth:
                         status,
                         oauth_error,
                     )
-                    if oauth_error == "invalid_grant":
+                    if oauth_error in _PERMANENT_OAUTH_ERRORS:
                         raise ProviderAuthError(
-                            "DHL session expired; re-authentication required"
+                            "DHL session rejected; re-authentication required"
                         )
-                    # Ohne eindeutiges invalid_grant bleibt die Ursache offen
-                    # (siehe Hypothese H1); Sitzung nicht verwerfen.
+                    # Ohne auswertbaren OAuth-Fehler ist die Ablehnung nicht
+                    # eindeutig dauerhaft; Sitzung nicht verwerfen.
                     raise ProviderUnavailable(
-                        "DHL token refresh was rejected without invalid_grant"
+                        "DHL token refresh was rejected without a permanent OAuth error"
                     )
                 response.raise_for_status()
                 payload = await response.json(content_type=None)

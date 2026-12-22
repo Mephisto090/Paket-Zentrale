@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from typing import Any
+from urllib.parse import urlsplit
 
 from ...const import (
     STATUS_DELIVERED,
@@ -99,17 +100,32 @@ def detect_auth_challenge(html: str) -> str:
         if "auth-mfa" in value or "otpcode" in value:
             return "authenticator/TOTP code"
         return "verification code"
+    if state == "otp_device_select":
+        return "verification device selection"
     if state == "login_required":
         return "Amazon sign-in"
     return "Amazon verification"
 
 
-def detect_auth_state(html: str) -> str | None:
+def _is_device_select(value: str, url: str | None) -> bool:
+    """Geräteauswahl vor dem OTP (Authenticator vs. SMS)."""
+    if "auth-select-device-form" in value or "otpdevicecontext" in value:
+        return True
+    return bool(
+        url
+        and urlsplit(url).path.rstrip("/").endswith("/ap/mfa/new-otp")
+        and "otpcode" not in value
+    )
+
+
+def detect_auth_state(html: str, url: str | None = None) -> str | None:
     """Classify Amazon auth pages without treating normal order pages as login pages."""
     value = html.casefold()
     # (1) Eindeutiger Erfolgsmarker hat Vorrang vor allem anderen.
     if "js-yo-main-content" in value:
         return None
+    if _is_device_select(value, url):
+        return "otp_device_select"
     # (2) CAPTCHA nur bei spezifischen Markern bzw. Rätseltexten.
     if any(
         marker in value

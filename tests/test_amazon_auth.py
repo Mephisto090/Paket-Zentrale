@@ -212,6 +212,110 @@ def test_submitted_mfa_and_cvf_forms_match_variant(csrf, dev, otp):
     assert not {"otpCode", "rememberDevice", "auth-mfa-otpcode"} & set(cvf)
 
 
+# ------------------------------------------------- Geräteauswahl vor dem OTP
+_SIGNIN_PAGE = (
+    '<form name="signIn" action="/ap/signin" method="post">'
+    '<input type="hidden" name="appActionToken" value="tok">'
+    '<input type="email" name="email"><input type="password" name="password"></form>'
+)
+_DEVICE_PAGE = (
+    "<html><head><title>Zwei-Schritt-Verifizierung</title></head><body>"
+    '<form id="auth-select-device-form" method="post" action="">'
+    '<input type="hidden" name="appAction" value="NEW_OTP">'
+    '<input type="hidden" name="workflowState" value="wfs-1">'
+    '<input type="radio" name="otpDeviceContext" value="abc123,TOTP">'
+    '<input type="radio" name="otpDeviceContext" value="def456,SMS">'
+    "</form></body></html>"
+)
+_SECRET = "JBSWY3DPEHPK3PXP"
+
+
+def _device_flow(totp_secret: str | None):
+    auth = AmazonAuth(
+        AmazonSession({}), "user@example.invalid", "geheim-nur-test", totp_secret
+    )
+    posts: list[tuple[str, dict]] = []
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return FakeResponse(body=_SIGNIN_PAGE)
+        data = kwargs.get("data") or {}
+        posts.append((url, dict(data)))
+        if "password" in data:
+            return FakeResponse(body=_DEVICE_PAGE, url="https://www.amazon.de/ap/mfa/new-otp")
+        if "otpDeviceContext" in data:
+            return FakeResponse(body=_MFA_PAGE.format(csrf="c", dev="d"))
+        return FakeResponse(body=ORDER_PAGE, set_cookies={"session-id": "x"})
+
+    session = _login(handler, auth)
+    return auth, session, posts
+
+
+def test_device_select_is_detected_by_form_and_path():
+    assert detect_auth_state(_DEVICE_PAGE) == "otp_device_select"
+    assert detect_auth_state("<html></html>", "https://www.amazon.de/ap/mfa/new-otp") == "otp_device_select"
+    assert detect_auth_state(_MFA_PAGE.format(csrf="c", dev="d")) == "otp_required"
+
+
+def test_device_select_chooses_totp_and_continues_with_otp(caplog):
+    with caplog.at_level("DEBUG"):
+        auth, session, posts = _device_flow(_SECRET)
+    device_url, device_form = posts[1]
+    assert urlsplit(device_url).path == "/ap/mfa/new-otp"  # leere Action -> Response-URL
+    assert device_form["otpDeviceContext"] == "abc123,TOTP"
+    assert device_form["appAction"] == "NEW_OTP" and device_form["workflowState"] == "wfs-1"
+    assert len(posts) == 3 and posts[2][1]["otpCode"].isdigit()
+    assert session.cookies and auth.auth_stage == "session_created"
+    messages = " ".join(r.getMessage() for r in caplog.records)
+    assert "TOTP" in messages and "abc123" not in messages
+
+
+def test_device_select_without_secret_first_option_is_sent():
+    # Ohne Secret wird die erste Option gewählt; danach fehlt der OTP -> Reauth-Fehler.
+    auth = AmazonAuth(AmazonSession({}), "user@example.invalid", "geheim-nur-test")
+    sent = []
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return FakeResponse(body=_SIGNIN_PAGE)
+        data = kwargs.get("data") or {}
+        sent.append(dict(data))
+        if "password" in data:
+            return FakeResponse(body=_DEVICE_PAGE.replace("abc123,TOTP", "zzz,SMS").replace("def456,SMS", "yyy,TOTP"))
+        return FakeResponse(body=_MFA_PAGE.format(csrf="c", dev="d"))
+
+    with pytest.raises(ProviderAuthError):
+        _login(handler, auth)
+    assert sent[1]["otpDeviceContext"] == "zzz,SMS"
+
+
+def test_device_select_without_options_fails_with_stage():
+    auth = _auth()
+    page = '<form id="auth-select-device-form" action=""><input type="hidden" name="a" value="b"></form>'
+
+    def handler(method, url, kwargs):
+        return FakeResponse(body=_SIGNIN_PAGE if method == "GET" else page)
+
+    with pytest.raises(ProviderAuthError):
+        _login(handler, auth)
+    assert auth.auth_stage == "otp_device_select"
+
+
+def test_device_select_runs_only_once():
+    auth = AmazonAuth(AmazonSession({}), "user@example.invalid", "x", _SECRET)
+    posts = []
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return FakeResponse(body=_SIGNIN_PAGE)
+        posts.append(1)
+        return FakeResponse(body=_DEVICE_PAGE)
+
+    with pytest.raises(ProviderAuthError):
+        _login(handler, auth)
+    assert len(posts) == 2  # Login + eine Auswahl, keine Schleife
+
+
 # ------------------------------------------------- Diagnose: maskierte Seitenzusammenfassung
 def test_unknown_page_summary_and_log_contain_no_secrets(caplog):
     secrets = ["dummy.mail@secret-example.invalid", "COOKIESECRET123", "TOKENSECRET456", "QUERYSECRET789"]

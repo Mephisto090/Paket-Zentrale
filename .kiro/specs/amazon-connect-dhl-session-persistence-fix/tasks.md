@@ -112,7 +112,7 @@
     - _Preservation: Preservation Requirements 3.7, 3.10 aus Design_
     - _Requirements: 1.11, 2.11, 3.7, 3.10_
 
-  - [-] 3.7 DHL-Hypothesen verifizieren (Voraussetzung für 3.8 bis 3.10)
+  - [x] 3.7 DHL-Hypothesen verifizieren (Voraussetzung für 3.8 bis 3.10)
     - Auswertung der Exploration aus Task 1 (H1, H2, H5) zusammen mit Debug-Logs aus Task 3.5 (D3)
     - Manueller Test: Home Assistant neu starten bei abgelaufenem Access-Token, maskierte Log-Flags auswerten (`refresh_status`, `oauth_error`, `token_present`, `refresh_token_present`, `expires_at_in_past`)
     - Optional H1-Gegenprobe: Refresh einmal mit und einmal ohne `Authorization`-Header gegen den Token-Endpunkt
@@ -120,7 +120,7 @@
     - Nur bestätigte Hypothesen schalten die zugehörigen Aufgaben 3.8 bis 3.10 frei. Ist keine bestätigt, neu hypothetisieren und den Nutzer informieren
     - _Requirements: 1.9, 1.11, 2.9_
 
-  - [~] 3.8 Bedingt: Refresh-Header an Referenz angleichen (D4, nur bei bestätigtem H1)
+  - [x] 3.8 Bedingt: Refresh-Header an Referenz angleichen (D4, nur bei bestätigtem H1)
     - **Nur ausführen, wenn Task 3.7 H1 bestätigt**
     - `Authorization: Basic ...` nur senden, wenn `dhl_client_secret` nicht leer ist; Body bleibt `client_id`, `grant_type`, `refresh_token`
     - Nach Bestätigung die vorläufige Behandlung von 400/401/403 ohne `invalid_grant` aus 3.5 überprüfen und ggf. anpassen

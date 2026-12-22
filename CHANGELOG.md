@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.50] - 2026-12-22
+
+### Fixed
+
+- DHL: Send the `Authorization` header on token refresh only when a client secret is configured. The empty-secret Basic header caused DHL to reject every refresh with `invalid_request`.
+- DHL: Treat `invalid_grant`, `invalid_request`, `invalid_client` and `unauthorized_client` as permanent, so Home Assistant offers re-authentication instead of retrying setup forever.
+- Amazon: Handle the two-step verification device selection page (`/ap/mfa/new-otp`). The authenticator option is chosen when a TOTP secret is configured, then the code is submitted automatically.
+
 ## [0.1.49] - 2026-12-22
 
 ### Added

@@ -109,6 +109,7 @@ _AMAZON_UA = (
 
 _NON_FIELD_TYPES = {"submit", "button", "image", "reset", "file"}
 _SUCCESS_MARKER = "js-yo-main-content"
+_DEVICE_FIELD = "otpDeviceContext"
 _OTP_KEYS = {"otp", "otpcode", "code", "verificationcode", "auth-mfa-otpcode"}
 
 
@@ -121,6 +122,8 @@ class _Form:
     # or being text-like are kept in `fields`/`inputs`.
     inputs: dict[str, tuple[str, str]]
     fields: dict[str, str]
+    # radio group name -> all option values (in document order)
+    options: dict[str, list[str]] = field(default_factory=dict)
 
     def has_input_type(self, *types: str) -> bool:
         return any(kind in types for kind, _value in self.inputs.values())
@@ -151,6 +154,8 @@ class _FormParser(HTMLParser):
             if input_type in _NON_FIELD_TYPES:
                 return
             value = values.get("value", "")
+            if input_type == "radio":
+                self._current.options.setdefault(name, []).append(value)
             self._current.inputs[name] = (input_type, value)
             if "value" in values:
                 self._current.fields[name] = value
@@ -488,6 +493,35 @@ class AmazonAuth:
                 "Amazon sign-in is currently unavailable"
             ) from err
 
+    def _prepare_device_select(
+        self, html: str, response_url: str
+    ) -> tuple[dict[str, str], str, str] | None:
+        """Build the device-selection POST (TOTP preferred if a secret exists).
+
+        Returns ``(form, url, kind)`` where kind is TOTP, SMS or unknown, or
+        None when no selectable option can be found.
+        """
+        forms = _FormParser.parse(html)
+        form = next((f for f in forms if f.id == "auth-select-device-form"), None)
+        if form is None:
+            form = next(
+                (f for f in forms if _DEVICE_FIELD in f.options), None
+            )
+        if form is None:
+            return None
+        options = [o for o in form.options.get(_DEVICE_FIELD, []) if o]
+        if not options:
+            return None
+        chosen = options[0]
+        if self.totp_secret:
+            chosen = next((o for o in options if "totp" in o.casefold()), chosen)
+        lowered = chosen.casefold()
+        kind = "TOTP" if "totp" in lowered else "SMS" if "sms" in lowered else "unknown"
+        payload = dict(form.fields)
+        payload.pop("undefined", None)
+        payload[_DEVICE_FIELD] = chosen
+        return payload, urljoin(response_url, form.action or ""), kind
+
     @staticmethod
     def _cookies(http: ClientSession, base: str) -> dict[str, str]:
         """Return cookies without exposing them to logs or diagnostics."""
@@ -727,7 +761,32 @@ class AmazonAuth:
             )
 
             self.auth_challenge = detect_auth_challenge(html)
-            state = detect_auth_state(html)
+            state = detect_auth_state(html, response_url)
+
+            # Device selection before the OTP (authenticator vs. SMS). Handled
+            # at most once; afterwards the normal OTP path continues.
+            if state == "otp_device_select":
+                self.auth_stage = "otp_device_select"
+                prepared = self._prepare_device_select(html, response_url)
+                if prepared is None:
+                    self._record_unknown_page(html, response_url, "device selection")
+                    raise ProviderAuthError(
+                        "Amazon device selection page has no selectable option"
+                    )
+                device_form, device_url, kind = prepared
+                self._trace("otp_device_selected", kind=kind)
+                LOGGER.debug("Amazon OTP device selected: %s", kind)
+                html, response_url = await self._post_form(
+                    http, device_url, device_form, base
+                )
+                self.auth_challenge = detect_auth_challenge(html)
+                state = detect_auth_state(html, response_url)
+                if state == "otp_device_select":
+                    self._record_unknown_page(html, response_url, "device selection")
+                    raise ProviderAuthError(
+                        "Amazon device selection was not accepted"
+                    )
+
             self._trace(
                 "post_credentials_state",
                 state=state or "authenticated",
