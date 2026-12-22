@@ -19,6 +19,7 @@ import re
 import secrets as _secrets
 import string
 import time
+from datetime import datetime
 from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -31,9 +32,12 @@ from .parser import (
     _DELIVERY_ISO_ATTR,
     _DELIVERY_KEYWORD,
     _clean,
-    _segment_description,
-    _segment_tracking,
+    _delivery_day_ex,
+    _delivery_window,
+    _describe,
+    _segment_status,
     _split_order_cards,
+    _track,
 )
 
 LOGGER = logging.getLogger("custom_components.parcel_hub.providers.amazon")
@@ -377,6 +381,14 @@ def _class_tokens(value: str, secrets: Sequence[str]) -> list[str]:
     return tokens
 
 
+def _safe_source(func: Any) -> str:
+    """Run a parser helper; diagnostics must never break the flow."""
+    try:
+        return str(func())
+    except Exception:  # noqa: BLE001
+        return "none"
+
+
 def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
     parser = _CardStructure()
     try:
@@ -389,13 +401,24 @@ def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
     text_classes: list[str] = []
     for value in parser.text_classes[:_MAX_CLASSES]:
         text_classes.append(" ".join(_class_tokens(value, secrets)))
+    # Sources are fixed tokens from the parser (never values of the page).
+    title_source = _safe_source(lambda: _describe(segment)[1])
+    tracking_source = _safe_source(lambda: _track(segment)[1])
+    delivery_source = _safe_source(lambda: _delivery_day_ex(segment, datetime.now())[1])
+    window_source = _safe_source(lambda: _delivery_window(segment)[1])
+    status_marker = _safe_source(lambda: _segment_status(segment)[0])
     return {
+        "title_source": _m(title_source, secrets, _MAX_TOKEN),
+        "tracking_source": _m(tracking_source, secrets, _MAX_TOKEN),
+        "delivery_source": _m(delivery_source, secrets, _MAX_TOKEN),
+        "window_source": _m(window_source, secrets, _MAX_TOKEN),
+        "status_marker": _m(status_marker, secrets, _MAX_TOKEN),
         "tag": _m(tag, secrets, _MAX_TOKEN) or "-",
         "id": _m(ident, secrets, _MAX_TOKEN),
         "classes": _class_tokens(classes, secrets),
         "markers": _status_markers(plain),
-        "has_title": _segment_description(segment) is not None,
-        "has_tracking": _segment_tracking(segment) is not None,
+        "has_title": title_source != "none",
+        "has_tracking": tracking_source != "none",
         "has_delivery_text": bool(
             _DELIVERY_KEYWORD.search(plain) or _DELIVERY_ISO_ATTR.search(segment)
         ),

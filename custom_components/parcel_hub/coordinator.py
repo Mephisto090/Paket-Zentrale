@@ -37,6 +37,55 @@ from .providers.base import ProviderAuthError, ProviderError, ProviderUnavailabl
 LOGGER = logging.getLogger(__name__)
 
 
+# Marker for re-keyed legacy registry entries in the pre-merge status map.
+_LEGACY_STATUS = "__legacy__"
+
+
+def normalize_auth_stage(value: object, fallback: str = "idle") -> str:
+    """Return a provider's auth stage as plain ``str``.
+
+    Callables are called, ``None`` and errors give ``fallback``, other
+    non-strings are converted with ``str``. Objects without a meaningful
+    representation (default ``<... object at ...>``) also give ``fallback``.
+    """
+    fallback = fallback if isinstance(fallback, str) else "idle"
+    try:
+        if callable(value):
+            value = value()
+        if value is None:
+            return fallback
+        if isinstance(value, str):
+            return str(value)
+        text = str(value)
+    except Exception:  # noqa: BLE001 - provider values are untrusted
+        return fallback
+    if not text or (text.startswith("<") and text.endswith(">")):
+        return fallback
+    return text
+
+
+def _registry_merge_details(registry: object) -> dict[str, object]:
+    """Counters of the last merge/cleanup for the debug line (no identities, no IDs)."""
+    merge = getattr(registry, "last_merge_stats", None) or {}
+    cleanup = getattr(registry, "last_cleanup_stats", None) or {}
+    types = merge.get("identity_types") or {}
+
+    def _count(value: object) -> int:
+        return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+    return {
+        "new": _count(merge.get("new")),
+        "updated": _count(merge.get("updated")),
+        "unchanged": _count(merge.get("unchanged")),
+        "cleaned": _count(cleanup.get("cleaned")),
+        "duplicate_groups": _count(merge.get("duplicate_groups")),
+        "max_group_size": _count(merge.get("max_group_size")),
+        "identity_types": {
+            key: _count(types.get(key)) for key in ("tracking", "order", "id")
+        },
+    }
+
+
 class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
     """Coordinate one provider account and its persistent register."""
 
@@ -155,11 +204,14 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
         self.last_update_success_time = dt_util.utcnow().isoformat()
         self.provider_status_counts = dict(Counter(parcel.status for parcel in parcels))
         previous_statuses = {
-            key: parcel.get("status")
+            # Migrated legacy entries must not raise status events (3.6).
+            key: _LEGACY_STATUS if parcel.get("legacy") else parcel.get("status")
             for key, parcel in self.registry.snapshot().items()
         }
         self.registry.merge(parcels)
         self.registry.archive_due()
+        if self.debug_logging:
+            self._debug("registry_merge", **_registry_merge_details(self.registry))
         self.status_changes = self._detect_status_changes(previous_statuses)
         self._first_update_done = True
         await self.registry.async_save()
@@ -191,6 +243,9 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
                 continue
             status = parcel.get("status", "unknown")
             previous = previous_statuses.get(key)
+            if previous == _LEGACY_STATUS:
+                # Umgeschlüsselter Altbestand ist kein Ereignis.
+                continue
             if previous is None and not self._first_update_done:
                 # Bestand beim Start ist kein Ereignis.
                 continue
@@ -211,10 +266,15 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
                 }
             )
         return changes
+
     def _capture_provider_auth_stage(self) -> None:
         """Capture a provider's redacted authentication stage for diagnostics."""
-        self.provider_auth_stage = getattr(
-            self.provider, "auth_stage", self.provider_auth_stage
+        try:
+            value = getattr(self.provider, "auth_stage", self.provider_auth_stage)
+        except Exception:  # noqa: BLE001 - a provider must never break the update
+            value = None
+        self.provider_auth_stage = normalize_auth_stage(
+            value, self.provider_auth_stage
         )
 
     def _persist_provider_session(self) -> None:

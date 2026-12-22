@@ -2,9 +2,27 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+
+
+_PLAUSIBLE_TRACKING = re.compile(r"TBA[0-9A-Z]{8,}", re.IGNORECASE)
+
+
+def is_plausible_tracking(value: str | None) -> bool:
+    """Return True for an Amazon tracking number (``TBA`` + 8 or more chars)."""
+    return bool(value) and _PLAUSIBLE_TRACKING.fullmatch(str(value).strip()) is not None
+
+
+def amazon_identity(snapshot: dict[str, Any]) -> str:
+    """Return the tracking-independent Amazon identity for a snapshot dict."""
+    order = str(snapshot.get("order_number") or "").strip().upper()
+    provider_id = snapshot.get("provider_id")
+    if order:
+        return f"amazon:order:{order}:{provider_id}"
+    return f"amazon:id:{provider_id}"
 
 
 @dataclass(slots=True)
@@ -48,6 +66,12 @@ class Parcel:
         """Return a stable identity for registry deduplication."""
         tracking = (self.tracking_number or "").strip().upper()
         order = (self.order_number or "").strip().upper()
+        if self.provider == "amazon":
+            # Amazon: the tracking number is neither stable nor unique, the
+            # order card is. Keep identity independent of it.
+            return amazon_identity(
+                {"provider_id": self.provider_id, "order_number": order}
+            )
         if tracking:
             return f"{self.provider}:tracking:{tracking}"
         if order:

@@ -91,9 +91,11 @@ Common optional fields of every event: `reason`, `error_key`, `exc` (exception t
 | `amazon_cookie_exchange` | 90 | Token exchanged for shop cookies (one line per shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
 | `amazon_entry_created` | 94 | Config entry created | `stores` |
 | `amazon_orders_fetch` | 95 | Order history fetched (one line per shop) | `store`, `auth_state`, `parcels` |
-| `amazon_order_structure` | 96 | Masked structure of the order cards (debug mode only, WARNING level) | `store`, `cards`, `summary` |
+| `amazon_order_structure` | 96 | Masked structure of the order cards incl. detection sources per card (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`; debug mode only, WARNING level) | `store`, `cards`, `summary` |
 | `amazon_deregister` | 98 | Device deregistered | `purpose` |
 | `amazon_error_shown` | 99 | Error shown in the setup flow | `from_step`, `http`, `class` |
+
+With debug logging enabled, the coordinator also writes one `Parcel Hub debug: … event=registry_merge` line per refresh. It contains counters only (`new`, `updated`, `unchanged`, `cleaned`, `duplicate_groups`, `max_group_size`, `identity_types`), no identities or IDs. It is not part of the Amazon event catalog.
 
 Example DEBUG line (step 31, masked):
 
@@ -191,9 +193,11 @@ Gemeinsame optionale Felder aller Ereignisse: `reason`, `error_key`, `exc` (nur 
 | `amazon_cookie_exchange` | 90 | Token gegen Shop-Cookies getauscht (eine Zeile je Shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
 | `amazon_entry_created` | 94 | Config-Eintrag angelegt | `stores` |
 | `amazon_orders_fetch` | 95 | Bestellverlauf abgerufen (eine Zeile je Shop) | `store`, `auth_state`, `parcels` |
-| `amazon_order_structure` | 96 | Maskierte Struktur der Bestellkarten (nur Debug-Modus, WARNING-Ebene) | `store`, `cards`, `summary` |
+| `amazon_order_structure` | 96 | Maskierte Struktur der Bestellkarten inkl. Erkennungsquellen je Karte (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`; nur Debug-Modus, WARNING-Ebene) | `store`, `cards`, `summary` |
 | `amazon_deregister` | 98 | Gerät deregistriert | `purpose` |
 | `amazon_error_shown` | 99 | Fehler im Einrichtungsdialog angezeigt | `from_step`, `http`, `class` |
+
+Bei aktivem Debug-Logging schreibt der Koordinator je Abruf zusätzlich eine Zeile `Parcel Hub debug: … event=registry_merge`. Sie enthält nur Zähler (`new`, `updated`, `unchanged`, `cleaned`, `duplicate_groups`, `max_group_size`, `identity_types`), keine Identitäten oder IDs. Sie gehört nicht zum Amazon-Ereigniskatalog.
 
 Beispiel einer DEBUG-Zeile (Schritt 31, maskiert):
 

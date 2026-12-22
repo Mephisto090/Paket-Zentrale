@@ -102,6 +102,7 @@ class AmazonProvider(ProviderClient):
         """Return the last safe Amazon challenge classification."""
         return getattr(getattr(self, "auth", None), "auth_challenge", "unknown")
 
+    @property
     def auth_stage(self) -> str:
         """Return the last secret-free Amazon authentication stage."""
         return getattr(getattr(self, "auth", None), "auth_stage", "idle")

@@ -42,7 +42,12 @@ TITLES = st.text(
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ",
     min_size=1,
     max_size=20,
-).map(str.strip).filter(bool).map(lambda s: " ".join(s.split()))
+).map(str.strip).filter(bool).map(lambda s: " ".join(s.split())).filter(
+    # Testartefakt: Der Parser liest den Status aus dem gesamten Kartentext. Ein
+    # zufälliger Titel wie "ZUGESTELLT" würde daher den Status überschreiben.
+    # Titel dürfen deshalb keine Statuswörter aus normalize_status enthalten.
+    lambda s: normalize_status(s)[0] == STATUS_UNKNOWN
+)
 # Die Strategie erzeugt nur Titel ohne Mehrfach-Leerzeichen und Whitespace-Ränder:
 # Schon der ungefixte Parser faltete Whitespace über ``_clean`` (" ".join(split())),
 # das ist also Basisverhalten und kein Fehler des Fixes.

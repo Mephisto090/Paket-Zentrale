@@ -40,7 +40,37 @@ from .const import (
     STATUS_RETURNED,
     STATUS_RETURNING,
 )
-from .coordinator import ParcelHubCoordinator
+from .coordinator import ParcelHubCoordinator, normalize_auth_stage
+
+
+def _safe_text(value: object) -> str | None:
+    """Return ``value`` as a plain string for the fallback attributes."""
+    if value is None or isinstance(value, str):
+        return value
+    return type(value).__name__
+
+
+def _json_safe(value: object, path: str, replaced: list[tuple[str, str]]) -> Any:
+    """Convert ``value`` recursively into JSON-serializable data.
+
+    Replaced values are recorded as (path, type name); values are never kept.
+    """
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {
+            str(key): _json_safe(item, f"{path}.{key}" if path else str(key), replaced)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            _json_safe(item, f"{path}[{index}]", replaced)
+            for index, item in enumerate(value)
+        ]
+    replaced.append((path or "<root>", type(value).__name__))
+    return f"<{type(value).__name__}>"
 
 
 async def async_setup_entry(
@@ -111,8 +141,36 @@ class _ActiveShipmentsSensor(_Base):
     def native_value(self) -> int:
         return len(self.coordinator.data or [])
 
+    def _log_debug(self, event: str, **details: object) -> None:
+        """Write a coordinator debug line (type names only, never values)."""
+        try:
+            self.coordinator._debug(event, **details)
+        except Exception:  # noqa: BLE001 - diagnostics must never break the entity
+            pass
+
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        try:
+            attributes = self._build_attributes()
+        except Exception as err:  # noqa: BLE001 - keep the entity available
+            self._log_debug("attributes_failed", exception=type(err).__name__)
+            return {
+                "status_counts": {},
+                "auth_stage": normalize_auth_stage(
+                    getattr(self.coordinator, "provider_auth_stage", None), "idle"
+                ),
+                "provider_error": _safe_text(
+                    getattr(self.coordinator, "provider_error", None)
+                ),
+                "attribute_error": type(err).__name__,
+            }
+        replaced: list[tuple[str, str]] = []
+        safe = _json_safe(attributes, "", replaced)
+        for path, type_name in replaced:
+            self._log_debug("attribute_replaced", key=path, type=type_name)
+        return safe
+
+    def _build_attributes(self) -> dict[str, Any]:
         counts = Counter(
             parcel.get("status", "unknown")
             for parcel in self.coordinator.data or []
@@ -149,7 +207,9 @@ class _ActiveShipmentsSensor(_Base):
             "shipments": shipments,
             ATTR_LAST_SUCCESS: self.coordinator.last_update_success_time,
             "provider_error": self.coordinator.provider_error,
-            "auth_stage": self.coordinator.provider_auth_stage,
+            "auth_stage": normalize_auth_stage(
+                self.coordinator.provider_auth_stage, "idle"
+            ),
         }
 
 

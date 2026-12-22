@@ -1,7 +1,30 @@
 # Changelog
-## [Unreleased]
+## [0.3.0] - 2026-12-22
 ### Changed
 - **Breaking:** The project was renamed from "Paket-Zentrale" to "Parcel Hub" (German: "Paketzentrale"). The integration domain changed from `paket_zentrale` to `parcel_hub`. Existing config entries, entity IDs, and the stored parcel registry of the old domain are not migrated; remove the old integration and set up Parcel Hub again.
+
+### Fixed
+
+- Amazon: The "Shipments" entity was permanently unavailable because `auth_stage` was passed to Home Assistant as a method instead of a string. `auth_stage` is now always a string, and attributes that are not JSON serializable are converted and logged instead of making the entity unavailable.
+- Amazon: Phantom shipments from 0.2.1 are cleaned up. Amazon shipments are now identified by order number and store only; on load, duplicate entries of the same order are merged and implausible tracking numbers are dropped. DHL entries are not touched.
+
+### Added
+
+- Amazon: `delivery_window` for time windows (e.g. `10:00-14:00`) and date ranges. `estimated_delivery` stays empty for ranges.
+- Diagnostics (only with `debug_logging`): `amazon_order_structure` now reports per card which source was used for title, tracking number, delivery date, window and status (no values). New coordinator debug line `registry_merge` with counts of new, updated, unchanged, cleaned and duplicate entries (no IDs).
+
+## [0.2.2] - 2026-12-22
+
+### Fixed
+
+- Amazon: Order pages are evaluated card by card. Status, description and tracking number come from the respective order, not from the whole page.
+- Amazon: Order numbers in scripts, navigation and footer no longer create extra shipments; order numbers in plain text are detected.
+
+### Added
+
+- Amazon: `estimated_delivery` per order for unambiguous days.
+- Diagnostics: event `amazon_order_structure` (only with `debug_logging`) with the masked card structure.
+
 ## [0.2.1] - 2026-12-22
 
 ### Changed

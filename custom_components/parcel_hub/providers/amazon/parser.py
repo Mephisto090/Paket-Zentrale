@@ -119,22 +119,34 @@ def _segment_status(segment: str) -> tuple[str, str]:
     return status, ("Unknown" if status == STATUS_UNKNOWN else text)
 
 
-def _segment_description(segment: str) -> str | None:
+def _describe(segment: str) -> tuple[str | None, str]:
+    """Titel mit Quelle (``attr|link|none``)."""
     for match in _TITLE_ATTR.finditer(segment):
         if value := _clean(match.group(1)):
-            return value
+            return value, "attr"
     for match in _PRODUCT_LINK.finditer(segment):
         if value := _clean(match.group(1)):
-            return value
-    return None
+            return value, "link"
+    return None, "none"
+
+
+_TRACKING_SOURCES = ("attr", "param", "label", "tba")
+
+
+def _track(segment: str) -> tuple[str | None, str]:
+    """Sendungsnummer mit Quelle (``attr|param|label|tba|none``)."""
+    for pattern, source in zip(_TRACKING_CONTEXTS, _TRACKING_SOURCES):
+        if match := pattern.search(segment):
+            return match.group(1), source
+    return None, "none"
+
+
+def _segment_description(segment: str) -> str | None:
+    return _describe(segment)[0]
 
 
 def _segment_tracking(segment: str) -> str | None:
-    for pattern in _TRACKING_CONTEXTS:
-        if match := pattern.search(segment):
-            return match.group(1)
-    return None
-
+    return _track(segment)[0]
 
 _MONTH_ALT = (
     r"jan(?:uar)?|feb(?:ruar)?|m[äa]r(?:z|ch)?|apr(?:il)?|mai|may|jun[ie]?|jul[iy]?"
@@ -184,9 +196,10 @@ def _resolve_day(month: int, day: int, year: int | None, today: datetime) -> dat
     return min(found) if found else None
 
 
-def _delivery_day(text: str, today: datetime) -> datetime | None:
-    """Eindeutigen Liefertag aus Kartentext/-HTML ermitteln, sonst ``None``.
+def _delivery_day_ex(text: str, today: datetime) -> tuple[datetime | None, str]:
+    """Liefertag mit Quelle ermitteln.
 
+    Quelle: ``iso_attr|keyword_relative|keyword_date|range_ambiguous|delivered_skip|none``.
     Erkennt ISO-Datum in ``data-*deliver*``-Attributen sowie nach einem
     Liefer-Stichwort „heute“/„morgen“ (today/tomorrow), „14. Mai“, „May 14“
     und „14.05.“. Zeiträume („zwischen … und …“, „bis“, „14.–16. Mai“) und
@@ -194,13 +207,14 @@ def _delivery_day(text: str, today: datetime) -> datetime | None:
     um 00:00. ``today`` wird nur über sein Datum ausgewertet.
     """
     if _segment_status(text)[0] == STATUS_DELIVERED:
-        return None
+        return None, "delivered_skip"
     today = datetime(today.year, today.month, today.day)
     if match := _DELIVERY_ISO_ATTR.search(text):
         try:
-            return datetime(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+            value = datetime(int(match.group(1)), int(match.group(2)), int(match.group(3)))
         except ValueError:
-            return None
+            return None, "none"
+        return value, "iso_attr"
     plain = _clean(text)
     for keyword in _DELIVERY_KEYWORD.finditer(plain):
         window = plain[keyword.end() : keyword.end() + 70]
@@ -210,32 +224,84 @@ def _delivery_day(text: str, today: datetime) -> datetime | None:
         if _RANGE_BEFORE.search(window[: day.start()]) or _RANGE_AFTER.match(
             window[day.end() :]
         ):
-            return None
+            return None, "range_ambiguous"
         if day.group("rel"):
             offset = 0 if day.group("rel").casefold() in ("heute", "today") else 1
-            return today + timedelta(days=offset)
+            return today + timedelta(days=offset), "keyword_relative"
         if day.group("d1"):
-            return _resolve_day(
+            value = _resolve_day(
                 _MONTH_NUMBER[day.group("m1")[:3].casefold()],
                 int(day.group("d1")),
                 int(day.group("y1")) if day.group("y1") else None,
                 today,
             )
-        if day.group("m2"):
-            return _resolve_day(
+        elif day.group("m2"):
+            value = _resolve_day(
                 _MONTH_NUMBER[day.group("m2")[:3].casefold()],
                 int(day.group("d2")),
                 int(day.group("y2")) if day.group("y2") else None,
                 today,
             )
-        return _resolve_day(
-            int(day.group("n3")),
-            int(day.group("d3")),
-            int(day.group("y3")) if day.group("y3") else None,
-            today,
-        )
-    return None
+        else:
+            value = _resolve_day(
+                int(day.group("n3")),
+                int(day.group("d3")),
+                int(day.group("y3")) if day.group("y3") else None,
+                today,
+            )
+        return value, "keyword_date" if value else "none"
+    return None, "none"
 
+
+def _delivery_day(text: str, today: datetime) -> datetime | None:
+    return _delivery_day_ex(text, today)[0]
+
+
+_TIME = r"(?<![0-9:])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9])"
+_TIME_WINDOW = re.compile(
+    rf"(?P<pre>zwischen|between)?\s*(?P<t1>{_TIME})(?:\s*Uhr)?\s*"
+    rf"(?:[-–—]|bis|und|and|to)\s*(?P<t2>{_TIME})",
+    re.I,
+)
+_DATE_RANGE = re.compile(
+    rf"(?<![0-9])(?P<d1>\d{{1,2}})\.?\s*(?:[-–—]|bis)\s*(?P<d2>\d{{1,2}})\.\s*"
+    rf"(?P<m>{_MONTH_ALT})(?![A-Za-zäöü])",
+    re.I,
+)
+
+
+def _hhmm(value: str) -> str:
+    hour, minute = value.split(":")
+    return f"{int(hour):02d}:{minute}"
+
+
+def _delivery_window(text: str) -> tuple[str | None, str]:
+    """Zustellfenster aus Kartentext, nur für nicht zugestellte Karten.
+
+    Liefert ``("HH:MM-HH:MM", "time_window")`` für ein eindeutiges
+    24-Stunden-Fenster, ``("14.-16. Mai", "date_range")`` für einen
+    Datumszeitraum nach einem Liefer-Stichwort, sonst ``(None, "none")``.
+    Einzelne Zeiten („bis 14:00“) und ungültige Fenster ergeben ``None``.
+    """
+    if _segment_status(text)[0] == STATUS_DELIVERED:
+        return None, "none"
+    plain = _clean(text)
+    for match in _TIME_WINDOW.finditer(plain):
+        start, end = _hhmm(match.group("t1")), _hhmm(match.group("t2"))
+        if start >= end:
+            continue
+        context = plain[max(0, match.start() - 70) : match.start()]
+        if match.group("pre") or _DELIVERY_KEYWORD.search(context):
+            return f"{start}-{end}", "time_window"
+    for keyword in _DELIVERY_KEYWORD.finditer(plain):
+        window = plain[keyword.end() : keyword.end() + 70]
+        match = _DATE_RANGE.search(window)
+        if match and 1 <= int(match.group("d1")) < int(match.group("d2")) <= 31:
+            return (
+                f"{int(match.group('d1'))}.-{int(match.group('d2'))}. {match.group('m')}",
+                "date_range",
+            )
+    return None, "none"
 
 def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
     """Parse only order/shipment metadata per order card; never retain raw HTML."""
@@ -253,6 +319,7 @@ def parse_orders(html: str, store: str, account: str | None = None) -> list[Parc
                 status=status,
                 status_text=status_text,
                 estimated_delivery=_delivery_day(segment, today),
+                delivery_window=_delivery_window(segment)[0],
                 account=account,
             )
         )
