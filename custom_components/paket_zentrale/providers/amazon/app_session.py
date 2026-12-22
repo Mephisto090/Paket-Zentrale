@@ -42,7 +42,7 @@ from .app_models import (
     store_domain,
 )
 from .auth import AmazonAuth, AmazonSession
-from .diagnostics_log import HttpRecord, LoginTrace
+from .diagnostics_log import HttpRecord, LoginTrace, summarize_order_cards
 
 # Cookies that expire within this time are exchanged before the request.
 EXPIRY_MARGIN_SECONDS = 3600.0
@@ -196,6 +196,23 @@ class AppAuthAdapter:
             self.trace.http("amazon_orders_fetch", record, status, **fields)
         else:
             self.trace.event("amazon_orders_fetch", status, **fields)
+        if self.debug and authenticated:
+            self._trace_order_structure(store, html)
+
+    def _trace_order_structure(self, store: str, html: str) -> None:
+        """Debug only: masked card structure; failures never affect the fetch."""
+        try:
+            summary = summarize_order_cards(html, self.trace.secrets)
+            cards = summary.get("cards", 0)
+            self.trace.event(
+                "amazon_order_structure",
+                "info",
+                store=store,
+                cards=cards if isinstance(cards, int) else 0,
+                summary=summary,
+            )
+        except Exception:  # noqa: BLE001 - diagnostics must not break the fetch
+            return
 
     # -- persistence -----------------------------------------------------------
 

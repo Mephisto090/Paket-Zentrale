@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta
 from html import unescape
 from typing import Any
 from urllib.parse import urlsplit
@@ -19,13 +20,37 @@ from ...const import (
 )
 from ...models import Parcel
 
+_ORDER_NUMBER = r"[0-9]{3}-[0-9]{7}-[0-9]{7}"
+# Karten-Kontext 1: Attribute (data-order-id, orderID, order-id, ...).
+# Karten-Kontext 2: Text nach "Bestellnr."/"Bestellnummer"/"Order #" (Label und
+# Nummer dürfen in getrennten Tags stehen).
 _ORDER_ID = re.compile(
-    r'(?:orderID|orderId|order-id|order_id|Bestellnummer)[=\\\": ]*([0-9]{3}-[0-9]{7}-[0-9]{7}|[0-9-]{8,})'
-    r'|\\b([0-9]{3}-[0-9]{7}-[0-9]{7})\\b',
+    r"(?:orderID|orderId|order-id|order_id)\s*=\s*[\"']?([0-9-]{8,})"
+    r"|(?:Bestellnummer|Bestellnr\.?|Order\s*(?:#|no\.?|number))(?:\s|<[^>]*>|[:#.])*"
+    rf"({_ORDER_NUMBER})(?![0-9])",
     re.I,
 )
-_TRACKING = re.compile(r"\b(?:TBA[0-9A-Z]{8,}|[0-9]{10,30})\b", re.I)
-_TAG_TEXT = re.compile(r'<(?:span|div|a|p)[^>]*(?:data-status|data-tracking-number|data-item-title|data-title)=[\"\']([^\"\']+)[\"\'][^>]*>(.*?)</', re.I | re.S)
+_CARD_MARKER = re.compile(r"order-card|order-card-container|bestellung", re.I)
+_STRIP_BLOCKS = re.compile(
+    r"<!--.*?-->|<(script|style|nav|footer)\b.*?</\1\s*>", re.I | re.S
+)
+_TRACKING_VALUE = r"(?:TBA[0-9A-Z]{8,}|[0-9]{10,30})"
+_TRACKING_CONTEXTS = (
+    re.compile(rf"data-tracking-number\s*=\s*[\"']({_TRACKING_VALUE})[\"']", re.I),
+    re.compile(rf"(?:trackingId|tracking_id|trackingNumber)=({_TRACKING_VALUE})(?![0-9A-Z])", re.I),
+    re.compile(
+        r"(?:Sendungsnummer|Sendungsverfolgungsnummer|Tracking(?:[- ]?(?:ID|number|nummer))?)"
+        rf"(?:\s|<[^>]*>|[:#])*({_TRACKING_VALUE})(?![0-9A-Z])",
+        re.I,
+    ),
+    re.compile(r"(?<![0-9A-Za-z])(TBA[0-9A-Z]{8,})(?![0-9A-Za-z])"),
+)
+_TITLE_ATTR = re.compile(r"data-(?:item-)?title\s*=\s*[\"']([^\"']*)[\"']", re.I)
+_PRODUCT_LINK = re.compile(
+    r"<a\b[^>]*href\s*=\s*[\"'][^\"']*(?:/dp/|/gp/product/)[^\"']*[\"'][^>]*>(.*?)</a\s*>",
+    re.I | re.S,
+)
+_STATUS_ATTR = re.compile(r"data-status\s*=\s*[\"']([^\"']*)[\"']", re.I)
 _HTML = re.compile(r"<[^>]+>")
 
 
@@ -52,38 +77,182 @@ def normalize_status(text: str | None) -> tuple[str, str]:
     return STATUS_UNKNOWN, text or "Unknown"
 
 
-def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
-    """Parse only order/shipment metadata; never retain raw HTML."""
-    order_ids = []
-    for match in _ORDER_ID.finditer(html):
+def _split_order_cards(html: str) -> list[tuple[str, str]]:
+    """Zerlegt eine Bestellseite in Karten-Segmente ``(Bestellnummer, HTML)``.
+
+    Skripte, Styles, Kommentare, Navigation und Fußzeile werden zuvor entfernt.
+    Ein Segment beginnt am ersten Auftreten einer Bestellnummer in einem
+    Karten-Kontext und reicht bis zum Beginn des nächsten Segments. Ohne
+    Bestellnummern dienen Kartenmarker als Segmentgrenzen (Ersatz-IDs
+    ``html-<n>``). Wird auch von der Diagnose wiederverwendet.
+    """
+    cleaned = _STRIP_BLOCKS.sub(" ", html)
+    starts: dict[str, int] = {}
+    for match in _ORDER_ID.finditer(cleaned):
         value = next((group for group in match.groups() if group), None)
-        if value:
-            order_ids.append(value)
-    order_ids = list(dict.fromkeys(order_ids))
-    if not order_ids:
-        order_ids = [
-            f"html-{index}"
-            for index, _ in enumerate(
-                re.finditer(r"(?:order-card|order-card-container|bestellung)", html, re.I), 1
+        if value and value not in starts:
+            starts[value] = match.start()
+    if not starts:
+        starts = {
+            f"html-{index}": match.start()
+            for index, match in enumerate(_CARD_MARKER.finditer(cleaned), 1)
+        }
+    positions: list[tuple[str, int]] = []
+    for order_id, pos in starts.items():
+        # Segment am Anfang des umgebenden Tags beginnen, falls der Treffer in einem Tag liegt.
+        tag_start = cleaned.rfind("<", 0, pos)
+        if tag_start != -1 and ">" not in cleaned[tag_start:pos]:
+            pos = tag_start
+        positions.append((order_id, pos))
+    bounds = sorted(pos for _, pos in positions)
+    segments = []
+    for order_id, pos in positions:
+        later = [b for b in bounds if b > pos]
+        end = later[0] if later else len(cleaned)
+        segments.append((order_id, cleaned[pos:end]))
+    return segments
+
+
+def _segment_status(segment: str) -> tuple[str, str]:
+    values = [_clean(segment)] + [_clean(v) for v in _STATUS_ATTR.findall(segment)]
+    status, text = normalize_status(" ".join(v for v in values if v))
+    return status, ("Unknown" if status == STATUS_UNKNOWN else text)
+
+
+def _segment_description(segment: str) -> str | None:
+    for match in _TITLE_ATTR.finditer(segment):
+        if value := _clean(match.group(1)):
+            return value
+    for match in _PRODUCT_LINK.finditer(segment):
+        if value := _clean(match.group(1)):
+            return value
+    return None
+
+
+def _segment_tracking(segment: str) -> str | None:
+    for pattern in _TRACKING_CONTEXTS:
+        if match := pattern.search(segment):
+            return match.group(1)
+    return None
+
+
+_MONTH_ALT = (
+    r"jan(?:uar)?|feb(?:ruar)?|m[äa]r(?:z|ch)?|apr(?:il)?|mai|may|jun[ie]?|jul[iy]?"
+    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?"
+    r"|dez(?:ember)?|dec(?:ember)?"
+)
+_MONTH_NUMBER = {
+    "jan": 1, "feb": 2, "mär": 3, "mar": 3, "apr": 4, "mai": 5, "may": 5,
+    "jun": 6, "jul": 7, "aug": 8, "sep": 9, "okt": 10, "oct": 10, "nov": 11,
+    "dez": 12, "dec": 12,
+}
+_DELIVERY_KEYWORD = re.compile(
+    r"(?:Zustellung|Zustelltermin|Zustelldatum|Lieferung|Liefertermin|Lieferdatum"
+    r"|Ankunft|voraussichtlich|(?:Expected\s+)?Delivery|Arriving|Arrives|Expected)",
+    re.I,
+)
+# Erste Tagesangabe nach dem Stichwort: relatives Wort, "14. Mai", "May 14",
+# "14.05." bzw. "14.05.2025".
+_DAY_EXPR = re.compile(
+    r"(?<![0-9A-Za-zäöü])(?P<rel>heute|morgen|today|tomorrow)(?![0-9A-Za-zäöü])"
+    rf"|(?P<d1>\d{{1,2}})\.\s*(?P<m1>{_MONTH_ALT})(?![A-Za-zäöü])\.?(?:\s+(?P<y1>20\d{{2}}))?"
+    rf"|(?<![0-9A-Za-z])(?P<m2>{_MONTH_ALT})(?![A-Za-zäöü])\.?\s+(?P<d2>\d{{1,2}})(?![0-9:])"
+    r"(?:st|nd|rd|th)?(?:,?\s+(?P<y2>20\d{2}))?"
+    r"|(?P<d3>\d{1,2})\.(?P<n3>\d{1,2})\.(?P<y3>20\d{2})?(?![0-9])",
+    re.I,
+)
+_RANGE_BEFORE = re.compile(r"\b(?:zwischen|between|bis|until|by|to)\b|[–—]|\d\.?\s*-\s*$", re.I)
+_RANGE_AFTER = re.compile(r"^\s*(?:[-–—]|bis\b|to\b|und\b|and\b|or\b|oder\b)", re.I)
+_DELIVERY_ISO_ATTR = re.compile(
+    r"data-[a-z-]*deliver[a-z-]*\s*=\s*[\"'](\d{4})-(\d{2})-(\d{2})(?:[T ][^\"']*)?[\"']",
+    re.I,
+)
+
+
+def _resolve_day(month: int, day: int, year: int | None, today: datetime) -> datetime | None:
+    """Datum bilden. Ohne Jahr: nächstliegendes Datum, höchstens ~6 Monate zurück."""
+    years = [year] if year else [today.year - 1, today.year, today.year + 1]
+    floor = today - timedelta(days=183)
+    found: list[datetime] = []
+    for candidate_year in years:
+        try:
+            value = datetime(candidate_year, month, day)
+        except ValueError:
+            continue
+        if year or value >= floor:
+            found.append(value)
+    return min(found) if found else None
+
+
+def _delivery_day(text: str, today: datetime) -> datetime | None:
+    """Eindeutigen Liefertag aus Kartentext/-HTML ermitteln, sonst ``None``.
+
+    Erkennt ISO-Datum in ``data-*deliver*``-Attributen sowie nach einem
+    Liefer-Stichwort „heute“/„morgen“ (today/tomorrow), „14. Mai“, „May 14“
+    und „14.05.“. Zeiträume („zwischen … und …“, „bis“, „14.–16. Mai“) und
+    zugestellte Karten liefern ``None``. Ergebnis ist ein naives ``datetime``
+    um 00:00. ``today`` wird nur über sein Datum ausgewertet.
+    """
+    if _segment_status(text)[0] == STATUS_DELIVERED:
+        return None
+    today = datetime(today.year, today.month, today.day)
+    if match := _DELIVERY_ISO_ATTR.search(text):
+        try:
+            return datetime(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+        except ValueError:
+            return None
+    plain = _clean(text)
+    for keyword in _DELIVERY_KEYWORD.finditer(plain):
+        window = plain[keyword.end() : keyword.end() + 70]
+        day = _DAY_EXPR.search(window)
+        if not day:
+            continue
+        if _RANGE_BEFORE.search(window[: day.start()]) or _RANGE_AFTER.match(
+            window[day.end() :]
+        ):
+            return None
+        if day.group("rel"):
+            offset = 0 if day.group("rel").casefold() in ("heute", "today") else 1
+            return today + timedelta(days=offset)
+        if day.group("d1"):
+            return _resolve_day(
+                _MONTH_NUMBER[day.group("m1")[:3].casefold()],
+                int(day.group("d1")),
+                int(day.group("y1")) if day.group("y1") else None,
+                today,
             )
-        ]
-    tags = [_clean(match.group(1)) or _clean(match.group(2)) for match in _TAG_TEXT.finditer(html)]
-    tracking_numbers = list(dict.fromkeys(_TRACKING.findall(html)))
-    status_text = _clean(html)
-    status, status_de = normalize_status(status_text)
-    description = tags[0] if tags else None
+        if day.group("m2"):
+            return _resolve_day(
+                _MONTH_NUMBER[day.group("m2")[:3].casefold()],
+                int(day.group("d2")),
+                int(day.group("y2")) if day.group("y2") else None,
+                today,
+            )
+        return _resolve_day(
+            int(day.group("n3")),
+            int(day.group("d3")),
+            int(day.group("y3")) if day.group("y3") else None,
+            today,
+        )
+    return None
+
+
+def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
+    """Parse only order/shipment metadata per order card; never retain raw HTML."""
     result: list[Parcel] = []
-    for index, order_id in enumerate(order_ids):
-        tracking = tracking_numbers[index] if index < len(tracking_numbers) else None
+    today = datetime.now()
+    for order_id, segment in _split_order_cards(html):
+        status, status_text = _segment_status(segment)
         result.append(
             Parcel(
                 provider="amazon",
                 provider_id=f"{store}:{order_id}",
-                tracking_number=tracking,
+                tracking_number=_segment_tracking(segment),
                 order_number=order_id,
-                description=description,
+                description=_segment_description(segment),
                 status=status,
-                status_text=status_de,
+                status_text=status_text,
+                estimated_delivery=_delivery_day(segment, today),
                 account=account,
             )
         )

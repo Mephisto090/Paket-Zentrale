@@ -23,9 +23,18 @@ from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
+from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
 from .auth import _FormParser, _page_info
+from .parser import (
+    _DELIVERY_ISO_ATTR,
+    _DELIVERY_KEYWORD,
+    _clean,
+    _segment_description,
+    _segment_tracking,
+    _split_order_cards,
+)
 
 LOGGER = logging.getLogger("custom_components.paket_zentrale.providers.amazon")
 
@@ -286,6 +295,138 @@ def summarize_json(data: object, secrets: Iterable[str] = ()) -> dict[str, objec
     return summary
 
 
+_MAX_CARDS = 10
+_MAX_CLASSES = 8
+
+# Fixed status vocabulary (same keywords as ``normalize_status``). Only these
+# canonical labels are ever output, never the text of the page.
+_STATUS_VOCAB: tuple[tuple[str, str], ...] = (
+    ("delivered", "delivered"), ("zugestellt", "delivered"),
+    ("out for delivery", "out_for_delivery"), ("in zustellung", "out_for_delivery"),
+    ("wird heute", "out_for_delivery"),
+    ("return", "returning"), ("retoure", "returning"), ("rücksend", "returning"),
+    ("problem", "problem"), ("delay", "problem"), ("verzög", "problem"),
+    ("shipped", "in_transit"), ("versandt", "in_transit"), ("unterwegs", "in_transit"),
+    ("transit", "in_transit"),
+    ("preparing", "preparing"), ("vorbereitet", "preparing"), ("dispatching", "preparing"),
+    ("ordered", "ordered"), ("bestellt", "ordered"),
+)
+_VOID_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+    "source", "track", "wbr",
+})
+
+
+def _status_markers(text: str) -> list[str]:
+    value = text.casefold()
+    found: list[str] = []
+    for keyword, label in _STATUS_VOCAB:
+        if keyword in value and label not in found:
+            found.append(label)
+    return found
+
+
+def _is_status_or_delivery_text(text: str) -> bool:
+    return bool(_status_markers(text) or _DELIVERY_KEYWORD.search(text))
+
+
+class _CardStructure(HTMLParser):
+    """Collects root tag/id/class, element count and classes of status/delivery text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root: tuple[str, str, str] | None = None
+        self.children = 0
+        self.text_classes: list[str] = []
+        self._stack: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        ident = values.get("id") or ""
+        classes = values.get("class") or ""
+        if self.root is None:
+            self.root = (tag, ident, classes)
+        elif ident or classes:
+            self.children += 1
+        if tag not in _VOID_TAGS:
+            self._stack.append(classes)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if self.root is None:
+            self.root = (tag, values.get("id") or "", values.get("class") or "")
+        elif values.get("id") or values.get("class"):
+            self.children += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in _VOID_TAGS and self._stack:
+            self._stack.pop()
+
+    def handle_data(self, data: str) -> None:
+        if self._stack and self._stack[-1] and _is_status_or_delivery_text(data):
+            if self._stack[-1] not in self.text_classes:
+                self.text_classes.append(self._stack[-1])
+
+
+def _class_tokens(value: str, secrets: Sequence[str]) -> list[str]:
+    tokens: list[str] = []
+    for part in value.split()[:_MAX_CLASSES]:
+        token = _m(part, secrets, _MAX_TOKEN)
+        if token:
+            tokens.append(token)
+    return tokens
+
+
+def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
+    parser = _CardStructure()
+    try:
+        parser.feed(segment)
+        parser.close()
+    except Exception:  # noqa: BLE001 - diagnostics must never break the flow
+        pass
+    tag, ident, classes = parser.root or ("-", "", "")
+    plain = _clean(segment)
+    text_classes: list[str] = []
+    for value in parser.text_classes[:_MAX_CLASSES]:
+        text_classes.append(" ".join(_class_tokens(value, secrets)))
+    return {
+        "tag": _m(tag, secrets, _MAX_TOKEN) or "-",
+        "id": _m(ident, secrets, _MAX_TOKEN),
+        "classes": _class_tokens(classes, secrets),
+        "markers": _status_markers(plain),
+        "has_title": _segment_description(segment) is not None,
+        "has_tracking": _segment_tracking(segment) is not None,
+        "has_delivery_text": bool(
+            _DELIVERY_KEYWORD.search(plain) or _DELIVERY_ISO_ATTR.search(segment)
+        ),
+        "children": fmt_count(parser.children),
+        "text_classes": text_classes,
+    }
+
+
+def summarize_order_cards(html: str, secrets: Iterable[str] = ()) -> dict[str, object]:
+    """Structure of the order cards of an order page without any values.
+
+    Uses the segmentation of the parser. Per card (at most 10) only tag, ``id``
+    and classes of the root, markers from the fixed status vocabulary, booleans
+    and the classes of elements carrying status or delivery text are output.
+    Never titles, names, addresses, other attribute values or free text. All
+    strings pass ``mask_text``.
+    """
+    secret_list = tuple(secrets)
+    html = html if isinstance(html, str) else str(html)
+    try:
+        segments = _split_order_cards(html)
+    except Exception:  # noqa: BLE001 - diagnostics must never break the flow
+        segments = []
+    cards = [_card_summary(segment, secret_list) for _order_id, segment in segments[:_MAX_CARDS]]
+    return {
+        "cards": len(segments),
+        "shown": len(cards),
+        "items": cards,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Event catalog
 # ---------------------------------------------------------------------------
@@ -313,12 +454,16 @@ class EventSpec:
     http: bool
     fields: Mapping[str, FieldType]
     warn: bool = True  # status=fail also writes one WARNING
+    # Log level of the event line. DEBUG by default; ``amazon_order_structure``
+    # uses WARNING so the user gets it without changing the logger configuration.
+    level: int = logging.DEBUG
 
 
-def _spec(step: int, http: bool, fields: Mapping[str, FieldType] | None = None, warn: bool = True) -> EventSpec:
+def _spec(step: int, http: bool, fields: Mapping[str, FieldType] | None = None, warn: bool = True,
+          level: int = logging.DEBUG) -> EventSpec:
     merged = dict(_COMMON_FIELDS)
     merged.update(fields or {})
-    return EventSpec(step, http, merged, warn)
+    return EventSpec(step, http, merged, warn, level)
 
 
 # Structure of the form of a loaded sign-in page or of a failed POST: path and
@@ -370,6 +515,8 @@ EVENTS: dict[str, EventSpec] = {
     "amazon_entry_created": _spec(94, False, {"stores": "count"}, warn=False),
     "amazon_orders_fetch": _spec(95, True, {
         "store": "token", "auth_state": "token", "parcels": "count"}),
+    "amazon_order_structure": _spec(96, False, {"store": "token", "cards": "count"},
+                                    warn=False, level=logging.WARNING),
     "amazon_deregister": _spec(98, True, {"purpose": ("remove", "cleanup", "replace")}, warn=False),
     "amazon_error_shown": _spec(99, False, {
         "from_step": "step", "http": "token", "class": "token"}),
@@ -507,7 +654,7 @@ class LoginTrace:
         parts = head + ordered_head + http_parts + rest
         if summary_text is not None:
             parts.append(("summary", summary_text))
-        self._write(logging.DEBUG, parts, secrets)
+        self._write(spec.level, parts, secrets)
 
         if status == "fail" and spec.warn and warn:
             skip = set(_HTTP_FIELD_ORDER) - {"http", "class"}

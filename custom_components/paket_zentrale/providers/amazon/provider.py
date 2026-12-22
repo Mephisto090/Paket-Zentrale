@@ -61,6 +61,7 @@ class AmazonProvider(ProviderClient):
         account = self.config.get("account_name")
         if self.uses_app_login:
             adapter = self._app_adapter()
+            adapter.debug = bool(self.config.get(CONF_DEBUG_LOGGING, False))
             adapter.begin_cycle()
             self.auth = adapter
             self._client = AmazonClient(adapter, self._stores(), account)
