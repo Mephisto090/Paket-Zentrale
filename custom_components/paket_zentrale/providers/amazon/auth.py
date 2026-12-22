@@ -187,6 +187,51 @@ def _is_success_page(html: str) -> bool:
     return _SUCCESS_MARKER in html.casefold()
 
 
+_SUMMARY_MARKERS = ("js-yo-main-content", "captcha", "otp", "login")
+
+
+def _summary_token(value: str, limit: int = 40) -> str:
+    """Shorten a structural name and drop anything that looks like an e-mail."""
+    value = re.sub(r"\S+@\S+", "[redacted-email]", value.strip())
+    return value[:limit]
+
+
+def _summarize_unknown_page(html: str, url: str, status: int | None) -> str:
+    """Return a structural, masked description of an unrecognized page.
+
+    Contains only: host + path of the URL, HTTP status, shortened <title>,
+    form ids/names with action paths, input names and types (no values),
+    known marker hits and the HTML length. Never query, fragment, cookies,
+    input values or HTML excerpts.
+    """
+    parts = urlsplit(url)
+    location = f"{parts.hostname or ''}{parts.path}"
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    title = ""
+    if title_match:
+        title = re.sub(r"\s+", " ", title_match.group(1)).strip()
+        title = _summary_token(title, 80)
+    forms = []
+    for form in _FormParser.parse(html)[:10]:
+        forms.append(
+            {
+                "id": _summary_token(form.id),
+                "name": _summary_token(form.name),
+                "action_path": urlsplit(form.action or "").path[:80],
+                "inputs": [
+                    f"{_summary_token(name)}:{_summary_token(kind, 20)}"
+                    for name, (kind, _value) in list(form.inputs.items())[:30]
+                ],
+            }
+        )
+    lowered = html.casefold()
+    markers = [marker for marker in _SUMMARY_MARKERS if marker in lowered]
+    return (
+        f"url={location} status={status} title={title!r} "
+        f"forms={forms} markers={markers} html_length={len(html)}"
+    )
+
+
 @dataclass(slots=True)
 class AmazonSession:
     """Amazon cookies by name, with optional domain/path/secure metadata.
@@ -310,6 +355,18 @@ class AmazonAuth:
         self.auth_challenge = "unknown"
         # Kept only in memory between the credential and OTP form steps.
         self._pending_otp: dict | None = None
+        # Secret-free structural summary of the last unrecognized page.
+        self.last_page_summary: str | None = None
+        self._last_status: int | None = None
+
+    def _record_unknown_page(self, html: str, url: str, where: str) -> None:
+        """Log and store a masked summary of an unrecognized page."""
+        self.last_page_summary = _summarize_unknown_page(
+            html, url, self._last_status
+        )
+        LOGGER.warning(
+            "Amazon unknown page after %s: %s", where, self.last_page_summary
+        )
 
     def _trace(self, event: str, **details: object) -> None:
         """Write only safe Amazon authentication progress details."""
@@ -415,6 +472,7 @@ class AmazonAuth:
             ) as response:
                 response.raise_for_status()
                 html = await response.text()
+                self._last_status = response.status
                 self._trace_http("form_response", response, html)
                 return html, str(response.url)
         except ClientResponseError as err:
@@ -497,7 +555,7 @@ class AmazonAuth:
                 form[key] = otp
         self.auth_stage = "otp_submitted"
         self._trace("otp_submitted")
-        html, _ = await self._post_form(
+        html, otp_response_url = await self._post_form(
             http, pending["url"], form, pending["base"], pending["cookies"]
         )
         self.auth_challenge = detect_auth_challenge(html)
@@ -515,6 +573,7 @@ class AmazonAuth:
             raise ProviderAuthError("Amazon OTP was not accepted")
         if not _is_success_page(html):
             self.auth_stage = "unknown_page"
+            self._record_unknown_page(html, otp_response_url, "OTP")
             raise ProviderAuthError("Amazon returned an unrecognized page after OTP")
         cookies = self._cookies(http, pending["base"])
         if not cookies:
@@ -714,6 +773,7 @@ class AmazonAuth:
 
             if not _is_success_page(html):
                 self.auth_stage = "unknown_page"
+                self._record_unknown_page(html, response_url, "login")
                 raise ProviderAuthError(
                     "Amazon returned an unrecognized page after sign-in"
                 )

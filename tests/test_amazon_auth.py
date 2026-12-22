@@ -210,3 +210,46 @@ def test_submitted_mfa_and_cvf_forms_match_variant(csrf, dev, otp):
     cvf = submit(_CVF_PAGE.format(csrf=csrf))
     assert cvf.get("code") == otp and cvf.get("action") == "code"
     assert not {"otpCode", "rememberDevice", "auth-mfa-otpcode"} & set(cvf)
+
+
+# ------------------------------------------------- Diagnose: maskierte Seitenzusammenfassung
+def test_unknown_page_summary_and_log_contain_no_secrets(caplog):
+    secrets = ["dummy.mail@secret-example.invalid", "COOKIESECRET123", "TOKENSECRET456", "QUERYSECRET789"]
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return FakeResponse(
+                body='<form name="signIn" action="/ap/signin">'
+                '<input type="email" name="email"><input type="password" name="password"></form>'
+            )
+        return FakeResponse(
+            body=(
+                f"<html><head><title>Hinweis fuer {secrets[0]}</title></head><body>"
+                f"<!-- {secrets[1]} -->"
+                f'<form id="notice" name="n1" action="/notice/go?t={secrets[3]}">'
+                f'<input type="hidden" name="csrf" value="{secrets[2]}">'
+                f'<input type="text" name="mail" value="{secrets[0]}"></form>'
+                f"<script>var c='session-id={secrets[1]}';</script></body></html>"
+            ),
+            url=f"https://www.amazon.de/ap/notice?token={secrets[2]}&x={secrets[3]}#{secrets[1]}",
+            status=200,
+            set_cookies={"session-id": secrets[1]},
+        )
+
+    auth = _auth()
+    with caplog.at_level("WARNING"):
+        with pytest.raises(ProviderAuthError):
+            _login(handler, auth)
+    assert auth.auth_stage == "unknown_page"
+    summary = auth.last_page_summary
+    assert summary is not None
+    assert "www.amazon.de/ap/notice" in summary
+    assert "status=200" in summary
+    assert "notice" in summary and "/notice/go" in summary
+    assert "csrf:hidden" in summary and "mail:text" in summary
+    assert "html_length=" in summary
+    logtext = "\n".join(record.getMessage() for record in caplog.records)
+    assert summary in logtext
+    for secret in secrets:
+        assert secret not in summary
+        assert secret not in logtext
