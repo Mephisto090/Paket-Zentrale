@@ -7,6 +7,12 @@
 ### Changed
 - "Active shipments" is no longer a diagnostic entity.
 
+## [0.2.0-alpha.3] - Phase 0 (Diagnose-Release, kein Standard-Release)
+### Fixed
+- Amazon: Die Anmeldeseite (`/ap/signin`) wird jetzt für alle Shops auf `www.amazon.com` aufgerufen (globale Anmeldung, `use_global_authentication`), nicht mehr auf `www.amazon.de` usw. Im Live-Versuch mit alpha.2 antwortete `www.amazon.de/ap/signin` mit Amazons Standard-404 ohne Weiterleitung. Beleg: aioamazondevices nutzte bis zur Änderung #885 (Juni 2026) fest `https://www.amazon.com/ap/signin` für jedes Land (auch DE); `openid.return_to`, `assoc_handle`, `pageId` und alle übrigen Parameter waren bereits identisch. Cookies und Bestellabruf bleiben beim jeweiligen Shop. Nicht live geprüft; die Ursache des 404 ist nicht bewiesen, nur die plausibelste Abweichung.
+### Added
+- Amazon: Bei einem Fehler im Ereignis `amazon_login_signin_page` stehen jetzt `query_values` (alle Query-Werte außer `openid.oa2.code_challenge` und `openid.oa2.client_id`) sowie `code_challenge_len` und `client_id_len` in der DEBUG-Zeile.
+
 ## [0.2.0-alpha.2] - Phase 0 (Diagnose-Release, kein Standard-Release)
 ### Fixed
 - Amazon: Die Anmeldeseite (Schritt 20) antwortete im Live-Versuch mit HTTP 404 und einer Fehlerseite. Die Anfrage entspricht jetzt der aktuellen Referenz (aioamazondevices): Browser-User-Agent für die HTML-Schritte, `language=en-US` in der OAuth-URL (`Accept-Language` bleibt die Shop-Sprache), Start-Cookie `map-md` im Layout der Referenz (App-Version ohne letzte Stelle, ohne `device_type`, ohne Padding), zusätzlich `Accept-Charset`. Ob das die Ursache behebt, ist nicht live geprüft.

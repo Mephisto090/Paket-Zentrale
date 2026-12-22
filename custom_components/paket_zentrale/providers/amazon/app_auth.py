@@ -118,7 +118,20 @@ def build_oauth_url(store: StoreInfo, serial: str, code_verifier: str, language:
         "openid.pape.max_auth_age": "0",
         "openid.oa2.response_type": "code",
     }
-    return f"https://{store.host}{SIGNIN_PATH}?{urlencode(params)}"
+    return f"https://{store.signin_host}{SIGNIN_PATH}?{urlencode(params)}"
+
+
+#: Query parameters whose values are never logged (they vary per attempt).
+_UNLOGGED_QUERY_KEYS = frozenset({"openid.oa2.code_challenge", "openid.oa2.client_id"})
+
+
+def _query_values(query: Mapping[str, list[str]]) -> str:
+    """``key=value`` pairs of all fixed sign-in parameters, sorted by key."""
+    return "&".join(
+        f"{key}={values[0] if values else ''}"
+        for key, values in sorted(query.items())
+        if key not in _UNLOGGED_QUERY_KEYS
+    )
 
 
 def allowed_hosts(stores: list[str] | None = None) -> frozenset[str]:
@@ -505,6 +518,9 @@ class AppAuthClient:
             "start_cookies": sorted(start_cookies),
             "language": (query.get("language") or ["-"])[0],
             "assoc_handle": (query.get("openid.assoc_handle") or ["-"])[0],
+            "query_values": _query_values(query),
+            "code_challenge_len": len((query.get("openid.oa2.code_challenge") or [""])[0]),
+            "client_id_len": len((query.get("openid.oa2.client_id") or [""])[0]),
         }
         try:
             html, final_url, record = await self._request("GET", url, headers=headers)
@@ -1386,7 +1402,7 @@ class AppAuthClient:
         return urljoin(url, action or ""), verify_form
 
     def _cookies(self) -> dict[str, str]:
-        jar = self.http.cookie_jar.filter_cookies(f"https://{self.store.host}")
+        jar = self.http.cookie_jar.filter_cookies(f"https://{self.store.signin_host}")
         return {name: morsel.value for name, morsel in jar.items()}
 
     def _headers(self, base: str, referer: str | None) -> dict[str, str]:

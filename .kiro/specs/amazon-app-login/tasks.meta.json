@@ -314,6 +314,16 @@
         "executionId": "62386604-f7ec-411d-8b23-428f08f12c65",
         "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
         "timestamp": 1797945712321
+      },
+      {
+        "executionId": "36293dce-da0c-46dc-9c7e-8da8f2f91ded",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797946060308
+      },
+      {
+        "executionId": "36293dce-da0c-46dc-9c7e-8da8f2f91ded",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797946310726
       }
     ],
     "3.7 `AppAuthClient`: Registrierung, Refresh, Cookie-Tausch, Deregistrierung": [
@@ -552,6 +562,16 @@
         "executionId": "3174c4f7-0e52-47d9-8786-406388218a11",
         "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
         "timestamp": 1797945742389
+      },
+      {
+        "executionId": "3174c4f7-0e52-47d9-8786-406388218a11",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797945806307
+      },
+      {
+        "executionId": "36293dce-da0c-46dc-9c7e-8da8f2f91ded",
+        "chatSessionId": "sess_925ac7cb-2633-4577-b814-790773d516e9",
+        "timestamp": 1797947457391
       }
     ],
     "7. Checkpoint - Live-Ergebnis Phase 0 auswerten und Weiter/Abbruch entscheiden": [

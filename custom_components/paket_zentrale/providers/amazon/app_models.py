@@ -30,6 +30,11 @@ class StoreInfo:
     domain: str  # ".amazon.de"
     host: str  # "www.amazon.de"
     language: str  # "de-DE"
+    #: Host of the OAuth sign-in page (``/ap/signin``). Global sign-in on
+    #: ``www.amazon.com`` as in aioamazondevices before its change #885
+    #: (``use_global_authentication``); the shop ``host`` is only used for
+    #: cookies and orders.
+    signin_host: str = "www.amazon.com"
 
 
 def _store(store: str, language: str) -> StoreInfo:

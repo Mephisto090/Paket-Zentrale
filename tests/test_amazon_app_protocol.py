@@ -70,7 +70,8 @@ def test_property_13_oauth_url_parameters(store_key, serial, language):
     parts = urlsplit(url)
 
     assert parts.scheme == "https"
-    assert parts.hostname == store.host
+    # Global sign-in host (reference aioamazondevices before #885), not the shop host.
+    assert parts.hostname == store.signin_host == "www.amazon.com"
     assert parts.path == "/ap/signin"
 
     q = {k: v for k, v in parse_qs(parts.query, keep_blank_values=True).items()}

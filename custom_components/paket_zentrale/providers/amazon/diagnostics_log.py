@@ -48,6 +48,7 @@ _TOKEN_BAD_RE = re.compile(r"[^\w.\-:/+\[\]#]")
 
 _MAX_TEXT = 120
 _MAX_TOKEN = 60
+_MAX_LONG_TEXT = 900
 _MAX_NAMES = 20
 _MAX_PATH = 80
 
@@ -329,7 +330,8 @@ EVENTS: dict[str, EventSpec] = {
         "flow": ("user", "reauth", "migration"), "probe": "bool"}),
     "amazon_login_signin_page": _spec(20, True, {
         "page": "token", "forms": "names", "req_headers": "names", "start_cookies": "names",
-        "language": "token", "assoc_handle": "token"}),
+        "language": "token", "assoc_handle": "token", "query_values": "long_text",
+        "code_challenge_len": "count", "client_id_len": "count"}),
     "amazon_login_email_submit": _spec(30, True, {"page": "token"}),
     "amazon_login_password_submit": _spec(31, True, {"page": "token"}),
     "amazon_login_device_select": _spec(40, True, {"kind": ("totp", "sms", "voice", "unknown")}),
@@ -538,6 +540,8 @@ class LoginTrace:
             return self._token(getattr(value, "value", value), secrets)
         if kind == "text":
             return json.dumps(_m(value, secrets), ensure_ascii=False)
+        if kind == "long_text":
+            return json.dumps(_m(value, secrets, _MAX_LONG_TEXT), ensure_ascii=False)
         if kind == "names":
             if isinstance(value, str) or not isinstance(value, Iterable):
                 raise TypeError("names expects an iterable of str")

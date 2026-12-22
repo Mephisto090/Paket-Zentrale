@@ -485,10 +485,16 @@ def test_signin_get_404_error_page_is_unknown_page_not_credentials_rejected(capl
     import logging
 
     caplog.set_level(logging.DEBUG)
-    failure = _run_first_get(
-        lambda url: FakeResponse(status=404, body=SIGNIN_404_PAGE, url=url)
-    )
+    requested: list[str] = []
 
+    def answer(url):
+        requested.append(url)
+        return FakeResponse(status=404, body=SIGNIN_404_PAGE, url=url)
+
+    failure = _run_first_get(answer)
+
+    # Global sign-in host, also for the shop amazon.de (reference before #885).
+    assert requested[0].startswith("https://www.amazon.com/ap/signin?")
     assert failure.reason is Reason.UNKNOWN_PAGE
     assert failure.error_key == "amazon_unknown_page"
     assert failure.step == 20
@@ -502,6 +508,17 @@ def test_signin_get_404_error_page_is_unknown_page_not_credentials_rejected(capl
     assert "start_cookies=frc,map-md" in text
     assert "language=en-US" in text
     assert "assoc_handle=amzn_dp_project_dee_ios" in text
+    # Diagnose alpha.3: feste Query-Werte, nur Längen für code_challenge/client_id.
+    assert "pageId=amzn_dp_project_dee_ios" in text
+    assert "openid.oa2.scope=device_auth_access" in text
+    assert "openid.return_to=https://www.amazon.com/ap/maplanding" in text
+    assert "code_challenge_len=43" in text
+    assert "client_id_len=" in text
+    from urllib.parse import parse_qs, urlsplit
+
+    query = parse_qs(urlsplit(requested[0]).query)
+    assert query["openid.oa2.code_challenge"][0] not in text
+    assert query["openid.oa2.client_id"][0] not in text
 
 
 def test_signin_get_200_error_message_page_is_unknown_page():
