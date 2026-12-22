@@ -1,4 +1,10 @@
 # Changelog
+## [0.2.1] - 2026-12-22
+
+### Changed
+
+- 0.2.1 is identical in content to 0.2.0 and was only re-released, because the GitHub release for 0.2.0 was missing and HACS therefore did not detect that version.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

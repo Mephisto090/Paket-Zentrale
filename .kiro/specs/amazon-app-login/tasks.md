@@ -312,12 +312,12 @@ Die Implementierung ist Python mit `pytest` und `hypothesis`, wie im Projekt üb
   - `pytest tests` vollständig ausführen; alle Tests (Property-, Beispiel-, Preservation- und Smoke-Tests) müssen bestehen
   - Bei Fehlschlägen oder Fragen den Nutzer einbeziehen
 
-- [ ] 18. Release
+- [x] 18. Release
   - [x] 18.1 Version und CHANGELOG
     - Version in `manifest.json` erhöhen, `CHANGELOG.md` mit den Änderungen ergänzen (App-Login, Migration, Deregistrierung, Diagnose, Hinweis zur inoffiziellen Schnittstelle)
     - _Requirements: 18.1_
 
-  - [-] 18.2 Release-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
+  - [x] 18.2 Release-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
     - Letzter Schritt. Vor Tag und Push die Bestätigung des Nutzers einholen; ohne Bestätigung nichts taggen oder pushen
     - _Requirements: 18.1_
 
