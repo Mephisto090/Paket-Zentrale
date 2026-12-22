@@ -27,6 +27,10 @@ def _provider_error(err: AppAuthFailure, store: str) -> ProviderError:
     return ProviderUnavailable(f"Amazon-{store}: {err.reason.value}")
 
 
+class _OrdersRejected(ProviderUnavailable):
+    """401/403 on the order page in app mode: transient, never reauth by itself."""
+
+
 class AmazonClient:
     def __init__(self, auth: AmazonAuth, stores: list[str], account: str | None) -> None:
         self.auth = auth
@@ -48,6 +52,9 @@ class AmazonClient:
         async with http.get(f"https://{store}{ORDER_HISTORY}", headers=headers) as response:
             self._last_response = response
             if response.status in (401, 403):
+                if getattr(self.auth, "isolate_store_errors", False):
+                    # App login: no immediate reauth (two-cycle rule, requirement 6.2).
+                    raise _OrdersRejected(f"Amazon-{store}: Bestellseite lehnt Sitzung ab")
                 raise ProviderAuthError(f"Amazon-{store}-Sitzung ist abgelaufen")
             response.raise_for_status()
             html = await response.text()
@@ -65,10 +72,16 @@ class AmazonClient:
     def _raise_for_state(self, state: str | None, store: str) -> None:
         if state == "captcha":
             raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
+        app_mode = getattr(self.auth, "isolate_store_errors", False)
         if state == "otp_required":
             self.auth.auth_stage = "otp_requested"
+            if app_mode:
+                # Reauth only follows a permanent token rejection (requirement 6.1).
+                raise ProviderUnavailable(f"Amazon-{store}: Bestellseite verlangt Anmeldung")
             raise ProviderAuthError(f"Amazon-{store}: OTP/Verifizierung erforderlich")
         if state == "login_required":
+            if app_mode:
+                raise ProviderUnavailable(f"Amazon-{store}: Bestellseite verlangt Anmeldung")
             raise ProviderAuthError(
                 f"Amazon-{store}: erneute Anmeldung erforderlich "
                 f"(auth_stage={self.auth.auth_stage})"
@@ -117,8 +130,12 @@ class AmazonClient:
             raise _provider_error(err, store) from err
         session.apply_to_jar(http.cookie_jar, base)
         try:
-            html = await self._async_get_orders(http, store, base, "order_history_response")
-            state = detect_auth_state(html)
+            try:
+                html = await self._async_get_orders(http, store, base, "order_history_response")
+                state = detect_auth_state(html)
+            except _OrdersRejected:
+                # Treated like a login page: one exchange and one more request.
+                html, state = "", "login_required"
             if self.auth.debug:
                 LOGGER.warning(
                     "Amazon debug: order_history_received store=%s auth_state=%s",

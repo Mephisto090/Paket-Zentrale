@@ -81,6 +81,16 @@ class AmazonProvider(ProviderClient):
             return None
         return adapter.state.to_dict()
 
+    def mark_app_state_clean(self) -> None:
+        """Remember the current app state as persisted."""
+        if self._adapter is not None:
+            self._adapter.mark_clean()
+
+    @property
+    def login_trace(self) -> LoginTrace | None:
+        """Login trace of the app login (history for diagnostics)."""
+        return self._trace
+
     @property
     def store_errors(self) -> dict[str, ProviderError]:
         """Errors per shop from the last fetch (only with the app login)."""

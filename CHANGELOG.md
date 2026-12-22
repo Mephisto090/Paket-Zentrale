@@ -1,44 +1,26 @@
 # Changelog
-## [Unreleased]
+## [0.2.0] - 2026-12-22
+
 ### Added
+
 - Sensor "Next delivery" (timestamp): earliest expected delivery of all active shipments.
 - Event entity "Shipment event": fires on every shipment status change.
 - Binary sensor "Ready for pickup": on while an active shipment has a pickup location.
+- Amazon: App login by device registration. Paket-Zentrale registers as an Alexa app device named "Paket-Zentrale" and signs in without a browser session. This uses an unofficial, undocumented Amazon interface and may violate Amazon's terms of use; see the README section on the unofficial interface and device registration.
+- Amazon: Cookie renewal with the refresh token. Web cookies are exchanged and renewed automatically, so no password login is needed for routine updates.
+- Amazon: Browser cookie import as an alternative that does not register a device.
+- Amazon: Existing entries are migrated (config entry minor version 2) without changing their stored data or parcel IDs. Entries are not switched to the app login automatically.
+- Amazon: The device registration is removed from the Amazon account when the entry is removed from Home Assistant.
+- Amazon: Diagnostics with `login_history` (steps and results, no secrets).
+- Amazon: Structured, masked logging with a correlation ID and a fixed event catalog (logger `custom_components.paket_zentrale.providers.amazon`, see README).
+
 ### Changed
+
 - "Active shipments" is no longer a diagnostic entity.
+- Amazon: No silent web login anymore. When the app session is rejected permanently, Home Assistant requests re-authentication instead of signing in with the web form in the background.
 
-## [0.2.0-alpha.5] - Phase 0 (Diagnose-Release, kein Standard-Release)
-### Fixed
-- Amazon: Der Authorization-Code wird jetzt vor Status, Seitenklasse und Inhalt ausgewertet (Live-Befund alpha.4: Nach dem OTP-POST endete die Weiterleitung auf `https://www.amazon.com/ap/maplanding?...openid.oa2.authorization_code=...`; die Seite antwortet mit HTTP 404, der Login scheiterte dadurch fälschlich mit `unknown_page`, Schritt 42). Ein Code in der finalen URL oder in einer URL der Weiterleitungskette (`response.history`) gilt in allen Login-Schritten (20, 30, 31, 40, 42, 43, 44, 46) als Erfolg. Der Code wird nur akzeptiert, wenn die URL https, ein erlaubter Amazon-Host und der Pfad `/ap/maplanding` ist; die Seite wird weder abgerufen noch ausgewertet, der Code nie geloggt. Eine Seite mit Code-Parameter auf anderem Host oder Pfad ergibt `unknown_page`. Der HTTP-Status der Landeseite ist egal. Mit FakeHttp getestet, nicht live geprüft.
-- Amazon: Die Registrierung sendet jetzt denselben `frc`-Wert wie das Start-Cookie der Anmeldung (bisher ein neu erzeugter Wert, weil die Start-Cookies nur als Header gesendet werden und nicht im Cookie-Jar stehen).
-### Added
-- Amazon: Neue Diagnose-Ereignisse `amazon_probe_result` (Schritt 93: Shop, Anzahl Kombinationen, Anzahl Treffer, Gewinner-Variante, alternative URL) und `amazon_entry_created` (Schritt 94: Anzahl Shops). Nur Namen und Zähler, keine Werte.
-## [0.2.0-alpha.4] - Phase 0 (Diagnose-Release, kein Standard-Release)
-### Fixed
-- Amazon: Neuer Anmeldeablauf `/ax/claim` (Live-Befund alpha.3: der POST mit Passwort auf `/ax/claim` ergab HTTP 400). E-Mail und Passwort werden jetzt wie in der Referenz (aioamazondevices, Commit 5411dee9) auf getrennten Seiten gesendet: Eine Seite mit sichtbarem E-Mail-Feld gilt als E-Mail-Seite, auch wenn sie ein Passwort-Feld enthält; der E-Mail-POST enthält kein Passwort-Feld und keine nicht angehakten Checkboxen. Die Passwort-Seite wird danach an ihre eigene Action gesendet. Relative Form-Actions werden gegen die URL der aktuellen Seite aufgelöst (Query bleibt erhalten), alle Hidden-Felder werden mitgesendet, `Referer` ist die Seite mit dem Formular. Beim MFA-POST wird zusätzlich `mfaSubmit=Submit` gesendet (wie die Referenz). Eine Form-Action außerhalb der erlaubten Amazon-Hosts wird nie angesprochen. Nicht live geprüft.
-- Amazon: Ein Fehlerkasten (`auth-error-message-box`/`auth-warning-message-box`, sichtbar) nach dem E-Mail- oder Passwort-POST ergibt `amazon_credentials_rejected` im jeweiligen Schritt. Eine erneut angezeigte E-Mail-Seite führt nicht mehr zu einer Endlosschleife.
-- Amazon: Logging: Ein Fehlschlag wird mit Ereignis und Schrittnummer des tatsächlich fehlgeschlagenen Schritts geloggt (z. B. `amazon_login_password_submit` Schritt 31), nicht mehr als `amazon_login_signin_page` Schritt 20. Ein HTTP-Status ab 400 auf einem POST ist `status=fail` (Trail z. B. `10:ok,20:ok,30:ok,31:fail`) und ergibt `amazon_unknown_page` (nie `credentials_rejected`).
-### Added
-- Amazon: Diagnose ohne Geheimnisse bei jeder geladenen Anmeldeseite (Schritt 20 und die Seiten nach den POSTs): `form_path` (Pfad der Formular-Action), `form_query_keys` (nur Query-Schlüssel, keine Werte wie `arb`) und `form_fields` (Feldnamen als `name:typ`, auch versteckte, ohne Werte). Bei einem fehlgeschlagenen POST zusätzlich `req_fields` (Namen der gesendeten Felder) sowie finaler Pfad und Query-Schlüssel der Antwort.
-## [0.2.0-alpha.3] - Phase 0 (Diagnose-Release, kein Standard-Release)
-### Fixed
-- Amazon: Die Anmeldeseite (`/ap/signin`) wird jetzt für alle Shops auf `www.amazon.com` aufgerufen (globale Anmeldung, `use_global_authentication`), nicht mehr auf `www.amazon.de` usw. Im Live-Versuch mit alpha.2 antwortete `www.amazon.de/ap/signin` mit Amazons Standard-404 ohne Weiterleitung. Beleg: aioamazondevices nutzte bis zur Änderung #885 (Juni 2026) fest `https://www.amazon.com/ap/signin` für jedes Land (auch DE); `openid.return_to`, `assoc_handle`, `pageId` und alle übrigen Parameter waren bereits identisch. Cookies und Bestellabruf bleiben beim jeweiligen Shop. Nicht live geprüft; die Ursache des 404 ist nicht bewiesen, nur die plausibelste Abweichung.
-### Added
-- Amazon: Bei einem Fehler im Ereignis `amazon_login_signin_page` stehen jetzt `query_values` (alle Query-Werte außer `openid.oa2.code_challenge` und `openid.oa2.client_id`) sowie `code_challenge_len` und `client_id_len` in der DEBUG-Zeile.
+> Pre-releases 0.2.0-alpha.1 to 0.2.0-alpha.5 were diagnostic builds for the Amazon login. Their changes are part of this release.
 
-## [0.2.0-alpha.2] - Phase 0 (Diagnose-Release, kein Standard-Release)
-### Fixed
-- Amazon: Die Anmeldeseite (Schritt 20) antwortete im Live-Versuch mit HTTP 404 und einer Fehlerseite. Die Anfrage entspricht jetzt der aktuellen Referenz (aioamazondevices): Browser-User-Agent für die HTML-Schritte, `language=en-US` in der OAuth-URL (`Accept-Language` bleibt die Shop-Sprache), Start-Cookie `map-md` im Layout der Referenz (App-Version ohne letzte Stelle, ohne `device_type`, ohne Padding), zusätzlich `Accept-Charset`. Ob das die Ursache behebt, ist nicht live geprüft.
-- Amazon: Eine Fehlerseite oder ein HTTP-4xx/5xx auf der ersten Anmeldeseite (vor jedem POST mit Zugangsdaten) ergibt nie mehr `amazon_credentials_rejected`. 404 und Fehlerseiten ergeben `amazon_unknown_page` (mit Hinweis auf den Browser-Import), andere Fehlerstatus `amazon_unavailable`. Ein 404 mit brauchbarem Anmeldeformular wird wie in der Referenz akzeptiert.
-### Added
-- Amazon: Das Ereignis `amazon_login_signin_page` nennt jetzt `req_headers` (Namen der gesendeten Header), `start_cookies` (Namen), `language` und `assoc_handle`. Bei einem Fehler enthält die DEBUG-Zeile zusätzlich die maskierte Zusammenfassung der Fehlerseite (`summary`).
-## [0.2.0-alpha.1] - Phase 0 (Diagnose-Release, kein Standard-Release)
-### Added
-- Amazon: Experimenteller App-Login (Geräteregistrierung als "Paket-Zentrale", Token-Refresh, Cookie-Tausch) als Phase-0-Prototyp mit Probe-Modus.
-- Amazon: Strukturiertes, maskiertes Debug-Logging mit Korrelations-ID für den Live-Versuch (Logger `custom_components.paket_zentrale.providers.amazon`).
-### Notes
-- Reines Diagnose-Release zur Klärung offener Punkte (OP-1, OP-3). Nicht für den produktiven Einsatz gedacht und kein Standard-Release; HACS-Nutzer sollten diese Vorabversion nicht installieren, sofern sie nicht am Live-Versuch teilnehmen.
-- Das Log nach dem Versuch bitte maskiert bereitstellen (Zeilen mit der Korrelations-ID und `trail=`).
 ## [0.1.53] - 2026-12-22
 
 ### Fixed

@@ -176,7 +176,12 @@ def test_credentials_with_totp_secret_posts_exactly_one_otp_and_creates_entry(mo
             },
         )
 
-    result = asyncio.run(run())
+    async def run_confirmed():
+        form = await run()
+        assert form["step_id"] == "amazon_registered"
+        return await flow.async_step_amazon_registered({})
+
+    result = asyncio.run(run_confirmed())
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_AUTH_METHOD] == "app"
@@ -192,7 +197,8 @@ def test_credentials_without_secret_asks_for_manual_otp_then_creates_entry(monke
 
     async def run():
         first = await _start(flow, {CONF_USERNAME: EMAIL, CONF_PASSWORD: PASSWORD})
-        second = await flow.async_step_amazon_otp({CONF_AMAZON_OTP: "654321"})
+        await flow.async_step_amazon_otp({CONF_AMAZON_OTP: "654321"})
+        second = await flow.async_step_amazon_registered({})
         return first, second
 
     first, second = asyncio.run(run())
@@ -247,7 +253,8 @@ def test_approval_notice_then_ok_resumes_login_without_password_and_creates_entr
         )
         state["approved"] = True
         after_ok = await flow.async_step_amazon_approval({})
-        final = await flow.async_step_amazon_otp({CONF_AMAZON_OTP: "123456"})
+        await flow.async_step_amazon_otp({CONF_AMAZON_OTP: "123456"})
+        final = await flow.async_step_amazon_registered({})
         return first, after_ok, final
 
     first, after_ok, final = asyncio.run(run())

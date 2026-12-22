@@ -1,6 +1,7 @@
 """Property tests for the app error classification (Aufgabe 2.5)."""
 from unittest.mock import patch
 
+import pytest
 from hypothesis import given, settings, strategies as st
 
 from custom_components.paket_zentrale.providers.amazon import app_errors as ae
@@ -52,8 +53,13 @@ def test_classification_is_total_and_only_token_rejected_is_permanent(
         assert result in ERROR_KEYS
         assert isinstance(ERROR_KEYS[result], str) and ERROR_KEYS[result]
         assert AppAuthFailure(result).permanent == (result is Reason.TOKEN_REJECTED)
-    # With the shipped (empty) code set nothing is permanent.
-    assert result is not Reason.TOKEN_REJECTED
+    # Permanent only for a known code on a token context with 400/401/403.
+    expected = (
+        context in {"refresh", "exchange"}
+        and status in {400, 401, 403}
+        and code in ae.PERMANENT_CODES
+    )
+    assert (result is Reason.TOKEN_REJECTED) == expected
 
 
 # Feature: amazon-app-login, Property 9: Fehlerklassifikation ist total und trennt dauerhaft von vorübergehend
@@ -96,6 +102,36 @@ def test_token_rejected_only_for_permanent_code_on_token_context(
     plain = classify_response(context, status, content_type, None, page)
     assert plain is not Reason.TOKEN_REJECTED
     assert is_rejection(context, status) == (context in {"refresh", "exchange"})
+
+
+def test_shipped_permanent_codes_contain_live_invalid_token():
+    assert ae.PERMANENT_CODES == frozenset({"InvalidToken"})
+
+
+@pytest.mark.parametrize("context", ["refresh", "exchange"])
+@pytest.mark.parametrize("status", [400, 401, 403])
+def test_invalid_token_is_permanent_on_token_contexts(context, status):
+    result = classify_response(context, status, "application/json", "InvalidToken", None)
+    assert result is Reason.TOKEN_REJECTED
+    assert AppAuthFailure(result).permanent
+
+
+@pytest.mark.parametrize("context", ["login", "register", "orders"])
+def test_invalid_token_is_not_permanent_on_other_contexts(context):
+    result = classify_response(context, 400, "application/json", "InvalidToken", None)
+    assert result is not Reason.TOKEN_REJECTED
+
+
+@pytest.mark.parametrize("status", [200, 404, 429, 500, None])
+def test_invalid_token_with_other_status_is_not_permanent(status):
+    result = classify_response("exchange", status, "application/json", "InvalidToken", None)
+    assert result is not Reason.TOKEN_REJECTED
+
+
+@pytest.mark.parametrize("code", ["invalidtoken", "INVALIDTOKEN", "invalid_grant", "", None])
+def test_other_codes_are_not_permanent(code):
+    result = classify_response("exchange", 400, "application/json", code, None)
+    assert result is Reason.UNAVAILABLE
 
 
 # Feature: amazon-app-login, Property 9: Fehlerklassifikation ist total und trennt dauerhaft von vorübergehend

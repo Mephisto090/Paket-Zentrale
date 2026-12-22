@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -12,24 +13,22 @@ from homeassistant.core import callback
 
 from .amazon_flow import generate_totp
 from .providers.amazon.app_auth import (
-    PROBE_MODE,
     AppAuthClient,
     PendingMfa,
     _AuthCode,
-    run_probe,
 )
 from .providers.amazon.app_errors import ERROR_KEYS, AppAuthFailure, Reason
 from .providers.amazon.app_models import (
     AUTH_METHOD_APP,
     AUTH_METHOD_BROWSER,
     DEFAULT_STORE,
+    AppRegistration,
     AppState,
     ShopCookies,
     build_device_name,
     normalize_stores,
 )
 from .providers.amazon.auth import AmazonAuth, AmazonSession
-from .providers.amazon.client import ORDER_HISTORY
 from .providers.amazon.diagnostics_log import LoginTrace
 from .providers.base import ProviderAuthError, ProviderUnavailable
 
@@ -77,10 +76,9 @@ _APP_FALLBACK_KEYS = frozenset(
         Reason.EXCHANGE_INSUFFICIENT,
     )
 )
-_APP_FALLBACK_HINT = (
-    " Alternatively, sign in to Amazon in a browser and paste the exported "
-    "session into “Token or browser code” (leave username and password empty)."
-)
+# The browser-import hint is part of the translated error texts of these
+# causes (strings.json / translations), so no hard-coded text is appended.
+_APP_FALLBACK_HINT = ""
 _APP_DELIVERY_TEXT = {
     "totp": "Delivery: authenticator app.",
     "sms": "Delivery: SMS.",
@@ -93,6 +91,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up one provider account."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._provider: str | None = None
@@ -104,6 +103,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._app_pending: PendingMfa | None = None
         self._app_stores: list[str] = [DEFAULT_STORE]
         self._app_device_name = ""
+        self._app_entry_data: dict | None = None
 
     async def async_step_user(self, user_input=None):
         if user_input is None:
@@ -170,8 +170,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return (
                 "The Amazon session has expired. The saved username, password, "
                 "marketplace, and authenticator secret are kept automatically. "
-                "Leave the fields empty to reuse them. Complete any SMS, e-mail, "
-                "2FA, or CAPTCHA confirmation. A CAPTCHA must be solved manually."
+                "Leave the fields empty to sign in again with them. Alternatively, "
+                "paste a browser session into “Token or browser code” and leave "
+                "the password empty. Complete any SMS, e-mail, or approval step; "
+                "a CAPTCHA must be solved manually."
             )
         return "The provider session has expired. Enter your credentials again."
 
@@ -372,7 +374,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Show the credentials form again with a concrete error."""
         errors = {"base": error_key}
         if reauth:
-            return self._show_amazon_reauth_form(errors=errors)
+            return self._show_amazon_reauth_form(errors=errors, fallback_hint=fallback_hint)
         return self.async_show_form(
             step_id="credentials",
             data_schema=vol.Schema(
@@ -422,37 +424,46 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             },
         )
 
-    def _show_amazon_reauth_form(self, errors=None):
-        """Show Amazon credentials for reauthentication."""
+    def _show_amazon_reauth_form(self, errors=None, fallback_hint: str = ""):
+        """Show the Amazon reauth form (stored values act as defaults).
+
+        E-mail and shops are prefilled. Password and authenticator secret are
+        never echoed into the form; leaving them empty keeps the stored value.
+        ``token`` is the optional browser-cookie import.
+        """
+        stored = getattr(self, "_reauth_data", None) or dict(self._reauth_entry.data)
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_USERNAME, default=""): str,
+                    vol.Optional(
+                        CONF_USERNAME, default=str(stored.get(CONF_USERNAME) or "")
+                    ): str,
                     vol.Optional(CONF_PASSWORD, default=""): vol.All(
                         str, vol.Length(max=512)
+                    ),
+                    vol.Optional(CONF_TOKEN, default=""): vol.All(
+                        str, vol.Length(max=32768)
                     ),
                     vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(
                         str, vol.Length(max=128)
                     ),
-                    vol.Optional(CONF_AMAZON_STORES, default="amazon.de"): vol.All(
-                        str, vol.Length(max=256)
-                    ),
-                    vol.Optional(CONF_AMAZON_OTP, default=""): vol.Any(
-                        "", vol.All(str, vol.Length(min=4, max=32))
-                    ),
+                    vol.Optional(
+                        CONF_AMAZON_STORES,
+                        default=str(stored.get(CONF_AMAZON_STORES) or "amazon.de"),
+                    ): vol.All(str, vol.Length(max=256)),
                 }
             ),
             errors=errors or {},
             description_placeholders={
                 "provider": PROVIDER_LABELS[self._provider],
-                "reauth_description": self._reauth_description(),
+                "reauth_description": self._reauth_description() + fallback_hint,
             },
         )
 
     async def async_step_amazon_otp(self, user_input=None):
         """Continue the pending Amazon login with the received one-time password."""
-        if self._app_pending is not None and not hasattr(self, "_reauth_entry"):
+        if self._app_pending is not None:
             return await self._async_app_otp_step(user_input)
         if user_input is None:
             return self._show_amazon_otp_form()
@@ -550,7 +561,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         try:
             timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=20)
             async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
-                client = AppAuthClient(http, self._app_stores[0], trace, probe=PROBE_MODE)
+                client = AppAuthClient(http, self._app_stores[0], trace)
                 secret = str(data.get(CONF_AMAZON_TOTP_SECRET, "")).strip() or None
                 if action == "otp" and self._app_pending is not None:
                     outcome = await client.submit_otp(self._app_pending, code or "")
@@ -563,9 +574,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ):
                         # Session lost: new attempt with the stored credentials.
                         trace = self._app_trace = LoginTrace()
-                        client = AppAuthClient(
-                            http, self._app_stores[0], trace, probe=PROBE_MODE
-                        )
+                        client = AppAuthClient(http, self._app_stores[0], trace)
                         outcome = await client.start_login(
                             data.get(CONF_USERNAME, ""),
                             data.get(CONF_PASSWORD, ""),
@@ -606,7 +615,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return await self._async_app_create_entry(result[1])
 
     async def _async_app_advance(self, client: AppAuthClient, outcome):
-        """Classify a login outcome; complete registration and probe on success."""
+        """Classify a login outcome; complete registration and cookie exchange on success."""
         if outcome.approval_required and outcome.pending is not None:
             return ("approval", outcome.pending)
         if outcome.pending is not None:
@@ -620,30 +629,13 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         home = self._app_stores[0]
         shops: dict[str, ShopCookies] = {}
         try:
-            if PROBE_MODE:
-                results = await run_probe(client, client.register_response, reg, self._app_stores)
-                for store, probe in results.items():
-                    winner = probe.winner
-                    client.trace.event(
-                        "amazon_probe_result",
-                        "ok" if winner is not None else "fail",
-                        store=store,
-                        combos=len(probe.combinations),
-                        ok_count=sum(1 for c in probe.combinations if c.ok),
-                        winner=winner.variant if winner is not None else "none",
-                        alt_url=bool(winner is not None and winner.path != ORDER_HISTORY),
-                    )
-                    if winner is not None and isinstance(winner.cookies, ShopCookies):
-                        shops[store] = winner.cookies
-                # run_probe already removed the registration when nothing worked.
-            else:
-                for store in self._app_stores:
-                    cookies = await client.exchange_cookies(reg, store)
-                    _html, ok = await client.fetch_orders(cookies, store)
-                    if ok:
-                        shops[store] = cookies
-                if not shops:
-                    await client.cleanup_registration(reg)
+            for store in self._app_stores:
+                cookies = await client.exchange_cookies(reg, store)
+                _html, ok = await client.fetch_orders(cookies, store)
+                if ok:
+                    shops[store] = cookies
+            if not shops:
+                await client.cleanup_registration(reg)
         except Exception:
             await client.cleanup_registration(reg)
             raise
@@ -660,8 +652,125 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         }
         data[CONF_AUTH_METHOD] = AUTH_METHOD_APP
         data[CONF_AMAZON_APP] = state.to_dict()
+        if hasattr(self, "_reauth_entry"):
+            return await self._async_app_finish_reauth(state)
         if self._app_trace is not None:
             self._app_trace.event("amazon_entry_created", "ok", stores=len(state.shops))
+        # Completion step (Anforderung 10.3): show the device name first; the
+        # entry is created when the user confirms.
+        self._app_entry_data = data
+        return self._app_show_registered()
+
+    def _reauth_old_state(self) -> AppState | None:
+        """Stored app registration of the entry being reauthenticated, if any."""
+        entry = getattr(self, "_reauth_entry", None)
+        if entry is None:
+            return None
+        return AppState.from_dict(entry.data.get(CONF_AMAZON_APP))
+
+    async def _async_deregister_old(self, old: AppState | None) -> None:
+        """Best-effort removal of the replaced registration (never raises)."""
+        if old is None or not old.registrations:
+            return
+        trace = self._app_trace or LoginTrace()
+        try:
+            async with asyncio.timeout(10):
+                timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=20)
+                async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as http:
+                    for store, reg in old.registrations.items():
+                        client = AppAuthClient(http, store, trace)
+                        try:
+                            fresh: AppRegistration = await client.refresh_access_token(reg)
+                            await client.deregister(fresh, purpose="replace")
+                        except AppAuthFailure:
+                            continue
+        except Exception:  # noqa: BLE001 - replacing must not depend on the old device
+            return
+
+    async def _async_app_finish_reauth(self, state: AppState):
+        """Replace the registration of the reauth entry after a full success."""
+        entry = self._reauth_entry
+        data = dict(self._reauth_data)
+        data.pop(CONF_TOKEN, None)
+        data.pop(CONF_AMAZON_OTP, None)
+        data[CONF_AUTH_METHOD] = AUTH_METHOD_APP
+        data[CONF_AMAZON_APP] = state.to_dict()
+        await self._async_deregister_old(self._reauth_old_state())
+        if self._app_trace is not None:
+            self._app_trace.event("amazon_entry_created", "ok", stores=len(state.shops))
+        self.hass.config_entries.async_update_entry(entry, data=data)
+        return self.async_abort(reason="reauth_successful")
+
+    async def _async_amazon_reauth(self, user_input: dict):
+        """Reauth submit: browser import (token only) or a new app login."""
+        entry = self._reauth_entry
+        merged = dict(entry.data)
+        merged.pop(CONF_AMAZON_OTP, None)
+        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
+            if user_input.get(key):
+                merged[key] = user_input[key]
+        new_secret = str(user_input.get(CONF_AMAZON_TOTP_SECRET, "")).strip()
+        if new_secret:
+            merged[CONF_AMAZON_TOTP_SECRET] = new_secret
+        token = str(user_input.get(CONF_TOKEN, "")).strip()
+        self._app_trace = LoginTrace()
+        self._app_pending = None
+        self._reauth_data = merged
+
+        secret = str(merged.get(CONF_AMAZON_TOTP_SECRET, "")).strip()
+        if secret:
+            try:
+                generate_totp(secret)
+            except (ValueError, TypeError):
+                return self._app_show_error("amazon_totp_secret_invalid", 0)
+
+        # Token without a newly typed password: browser-cookie import.
+        if token and not user_input.get(CONF_PASSWORD):
+            data = dict(merged)
+            data.pop(CONF_AMAZON_APP, None)
+            data[CONF_TOKEN] = token
+            data[CONF_AUTH_METHOD] = AUTH_METHOD_BROWSER
+            await self._async_deregister_old(self._reauth_old_state())
+            self.hass.config_entries.async_update_entry(entry, data=data)
+            return self.async_abort(reason="reauth_successful")
+
+        merged.pop(CONF_TOKEN, None)  # the stored/entered token is not used for the app login
+        if not str(merged.get(CONF_USERNAME, "")).strip() or not merged.get(CONF_PASSWORD):
+            return self._app_show_error("amazon_credentials_rejected", 0)
+        self._amazon_data = merged
+        self._app_stores = (
+            normalize_stores(merged.get(CONF_AMAZON_STORES) or DEFAULT_STORE)
+            or [DEFAULT_STORE]
+        )
+        old = self._reauth_old_state()
+        old_name = next(
+            (reg.device_name for reg in (old.registrations.values() if old else ()) if reg.device_name),
+            "",
+        )
+        self._app_device_name = old_name or build_device_name(
+            self._account_name,
+            multiple_entries=len(self._async_current_entries()) > 1,
+        )
+        return await self._async_app_login("start")
+
+    def _app_show_registered(self):
+        return self.async_show_form(
+            step_id="amazon_registered",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "provider": PROVIDER_LABELS[self._provider],
+                "device_name": self._app_device_name,
+            },
+        )
+
+    async def async_step_amazon_registered(self, user_input=None):
+        """Completion step: device name and revoke hint, then create the entry."""
+        data = getattr(self, "_app_entry_data", None)
+        if data is None:
+            return self.async_abort(reason="unknown")
+        if user_input is None:
+            return self._app_show_registered()
+        self._app_entry_data = None
         return await self._async_create_entry(data)
 
     def _app_log_error_shown(self, error_key: str, step: int) -> None:
@@ -686,7 +795,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self._app_show_approval(log=False)
         hint = _APP_FALLBACK_HINT if error_key in _APP_FALLBACK_KEYS else ""
         return self._show_amazon_login_error(
-            self._amazon_data, False, error_key, fallback_hint=hint
+            self._amazon_data,
+            hasattr(self, "_reauth_entry"),
+            error_key,
+            fallback_hint=hint,
         )
 
     def _app_show_otp(self, error_key: str | None, step: int):
@@ -811,23 +923,7 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._reauth_data = dict(self._reauth_entry.data)
             return self._show_amazon_reauth_form()
 
-        self._reauth_data = dict(self._reauth_entry.data)
-        self._reauth_data.pop(CONF_TOKEN, None)
-        self._reauth_data.pop(CONF_AMAZON_OTP, None)
-        for key in (CONF_USERNAME, CONF_PASSWORD, CONF_AMAZON_STORES):
-            if user_input.get(key):
-                self._reauth_data[key] = user_input[key]
-        new_totp_secret = str(
-            user_input.get(CONF_AMAZON_TOTP_SECRET, "")
-        ).strip()
-        if new_totp_secret:
-            self._reauth_data[CONF_AMAZON_TOTP_SECRET] = new_totp_secret
-        otp = str(user_input.get(CONF_AMAZON_OTP, "")).strip()
-        if otp:
-            self._reauth_data[CONF_AMAZON_OTP] = otp
-        if new_totp_secret:
-            return await self.async_step_amazon_totp()
-        return await self.async_step_amazon_2fa_confirm()
+        return await self._async_amazon_reauth(user_input)
 
     @staticmethod
     @callback

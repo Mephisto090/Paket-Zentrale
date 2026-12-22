@@ -342,7 +342,7 @@ _OUTCOME = ("continued", "still_pending", "session_lost")
 EVENTS: dict[str, EventSpec] = {
     "amazon_login_start": _spec(10, False, {
         "profile": "token", "stores": "count", "has_totp": "bool",
-        "flow": ("user", "reauth", "migration"), "probe": "bool"}),
+        "flow": ("user", "reauth", "migration")}),
     "amazon_login_signin_page": _form_spec(20, True, {
         "page": "token", "forms": "names", "req_headers": "names", "start_cookies": "names",
         "language": "token", "assoc_handle": "token", "query_values": "long_text",
@@ -367,19 +367,9 @@ EVENTS: dict[str, EventSpec] = {
     "amazon_token_refresh": _spec(80, True, {"rotated_refresh": "bool"}),
     "amazon_cookie_exchange": _spec(90, True, {
         "store": "token", "variant": "token", "cookie_count": "count", "cookie_names": "names"}),
-    "amazon_probe_cookie_exchange_b": _spec(91, True, {
-        "store": "token", "variant": "token", "cookie_count": "count", "cookie_names": "names"}),
-    "amazon_probe_cookies_from_register": _spec(92, False, {"cookie_names": "names"}),
-    "amazon_probe_result": _spec(93, False, {
-        "store": "token", "combos": "count", "ok_count": "count", "winner": "token",
-        "alt_url": "bool"}, warn=False),
     "amazon_entry_created": _spec(94, False, {"stores": "count"}, warn=False),
     "amazon_orders_fetch": _spec(95, True, {
         "store": "token", "auth_state": "token", "parcels": "count"}),
-    "amazon_probe_orders_alt_url": _spec(96, True, {
-        "store": "token", "auth_state": "token", "parcels": "count"}),
-    "amazon_probe_invalid_token": _spec(97, True, {
-        "target": ("exchange", "refresh"), "error_codes": "names"}),
     "amazon_deregister": _spec(98, True, {"purpose": ("remove", "cleanup", "replace")}, warn=False),
     "amazon_error_shown": _spec(99, False, {
         "from_step": "step", "http": "token", "class": "token"}),

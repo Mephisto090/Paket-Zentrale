@@ -123,6 +123,30 @@ Der Eintrag wird angelegt, wenn mindestens eine Kombination aus Variante und URL
 
 Das Ergebnis wird im Dokument „Offene Punkte“ nachgetragen. Erst danach beginnt die vollständige Umsetzung (Phase 1).
 
+### Ergebnis Phase 0 (Live-Versuch)
+
+**Rahmen.** Version 0.2.0-alpha.5, Shop amazon.de, Konto mit TOTP, ein Versuch. Quelle ist das maskierte Live-Log. **Entscheidung des Nutzers: WEITER.** Begründung: Kein `js_wall`, kein CAPTCHA, kein Freigabehinweis; die Bestellseite liefert mit getauschten Cookies Pakete.
+
+| Schritt (Nr.) | Befund |
+|---------------|--------|
+| Login (20 bis 50) | Anmeldung über `www.amazon.com/ax/claim` (globale Anmeldung): E-Mail-Seite, Passwortseite (`/ap/signin`), `/ap/mfa` (Felder `otpCode`, `deviceId`, `rememberDevice`). Der automatisch erzeugte TOTP des aktuellen Fensters wurde akzeptiert. Redirect auf `/ap/maplanding` (HTTP 404, Code in der URL) liefert den `authorization_code` (Schritt 50). |
+| Register (60) | `api.amazon.com/auth/register` mit 2xx. `token_keys` = `website_cookies`, `store_authentication_cookie`, `mac_dms`, `bearer`, `website_cookies_ttl`; `cookies_in_response` = 5. |
+| Token (70) | `has_refresh` und `has_access` vorhanden, `expires_class` = short. |
+| Cookie-Tausch A (90) | `POST www.amazon.de/ap/exchangetoken/cookies` mit 2xx. `json_keys` = `secureSessionToken`, `response`, `request_id`. Sechs Cookies: `session-id`, `ubid-acbde`, `session-token`, `x-acbde`, `at-acbde`, `sess-at-acbde`. |
+| Cookie-Tausch B (91) | Über `api.amazon.com/auth/token` mit 2xx und denselben sechs Cookies. |
+| Registrierungs-Cookies (92) | `session-id`, `ubid-acbde`, `x-acbde`, `at-acbde`, `sess-at-acbde`, `session-token`, `lc-acbit`. Die Bestellseite mit **nur** diesen Cookies liefert `login_required` (nicht ausreichend). |
+| Bestellseite (95) | `/gp/css/order-history`: `auth_state` = authenticated, `parcels` = 6. |
+| Alternative URL (96) | `/gp/your-account/order-history`: ebenfalls authenticated, `parcels` = 6. |
+| Ungültiger Token (97) | `POST exchangetoken/cookies` liefert 400 Bad_Request mit `error_codes` = `InvalidToken`. |
+| Gesamtergebnis (93, 94) | `combos` = 6, `ok_count` = 4, `winner` = A, `alt_url` = false. Eintrag angelegt (94). Folgeabruf im Coordinator: 6 Pakete, success. |
+
+**Folgerungen für die Umsetzung.**
+- Gewählt wird Variante A (Cookie-Tausch über `www.amazon.<tld>/ap/exchangetoken/cookies`) mit der Standard-URL `/gp/css/order-history`. Die alternative URL ist nicht nötig.
+- Die Cookies aus der Registrierung genügen allein nicht. Der Austausch ist Pflicht.
+- Task 15.2: `PERMANENT_CODES` enthält `InvalidToken`. Er gilt nur für Refresh und Austausch bei HTTP 400, 401 oder 403 mit genau diesem Code.
+- Bereits im Code umgesetzte Abweichungen vom ursprünglichen Entwurf: Anmeldung auf `www.amazon.com`, neuer `/ax/claim`-Ablauf, Auth-Code wird vor der Statusprüfung ausgewertet (die Redirect-Seite `/ap/maplanding` liefert 404).
+- Nicht geprüft in diesem Lauf: Zweit-Shops (OP-2), Deregistrierung (OP-5, Schritt 98 läuft nur ohne angelegten Eintrag), Lebensdauer des Refresh-Tokens (OP-7), Schritt 80 (Rotation) ist hier nicht berichtet.
+
 ## Architecture
 
 ### Überblick
@@ -891,16 +915,16 @@ Die Übersetzungen der neuen Schlüssel (`amazon_totp_secret_invalid`, `amazon_r
 
 | ID | Punkt | Klärung | Stand |
 |----|-------|---------|-------|
-| OP-1 | Genügen getauschte Cookies für die Bestellübersicht? | Phase 0, Schritte 90 bis 96 | offen [U] |
-| OP-2 | Gilt ein Refresh-Token für alle Shops? Brauchen Zweit-Shops eine eigene Registrierung? Welche Parameter braucht amazon.de? | Phase 0 mit mehreren Shops (Schritte 90 und 91). Marketplace-ID ist im gewählten Profil nicht nötig (R23). | offen [U] |
-| OP-3 | Trifft der App-Weg dieselbe JS-Sperre? | Phase 0, Schritte 20 bis 50. Die Position der Sperre entscheidet über Phase 0b. | offen [U], höchstes Risiko |
+| OP-1 | Genügen getauschte Cookies für die Bestellübersicht? | Phase 0, Schritte 90 bis 96 | **Beantwortet (Live, amazon.de):** Ja, mit Cookie-Tausch (Variante A und B, je 6 Cookies); Bestellseite authenticated, 6 Pakete. Registrierungs-Cookies allein genügen nicht (`login_required`). Siehe „Ergebnis Phase 0“. |
+| OP-2 | Gilt ein Refresh-Token für alle Shops? Brauchen Zweit-Shops eine eigene Registrierung? Welche Parameter braucht amazon.de? | Phase 0 mit mehreren Shops (Schritte 90 und 91). Marketplace-ID ist im gewählten Profil nicht nötig (R23). | **Teilweise beantwortet (Live):** amazon.de funktioniert mit der Registrierung auf `api.amazon.com` (globaler Host) und Anmeldung über `www.amazon.com`; keine Marketplace-ID nötig. Zweit-Shops nicht geprüft, offen [U]. |
+| OP-3 | Trifft der App-Weg dieselbe JS-Sperre? | Phase 0, Schritte 20 bis 50. Die Position der Sperre entscheidet über Phase 0b. | **Beantwortet (Live):** Keine JS-Sperre, kein CAPTCHA, kein Freigabehinweis in den Schritten 20 bis 50; Code erhalten. Entscheidung: Weiter. Phase 0b entfällt. |
 | OP-4 | Rechts- und ToS-Risiko | **Entschieden.** Der Nutzer akzeptiert den Geräte-Typ der Alexa-App (R6, Profil `alexa_ios`). Offenlegung im README-Abschnitt „Inoffizielle Amazon-Schnittstelle und Geräteregistrierung“ (Anforderung 18): inoffizielle Schnittstelle, Registrierung als App-Gerät „Paket-Zentrale“, möglicher Verstoß gegen die Nutzungsbedingungen, Entfernen des Geräts im Amazon-Konto. Zusätzlich der Hinweis im Abschlussschritt (Anforderung 10.3). Keine Rechtsbewertung. | entschieden [D] |
 | OP-5 | Deregistrierung | Phase 0, Schritt 98 (Cleanup nach Fehlschlag). Quelle nur AUD (R22). | offen [U] |
 | OP-6 | Gerätename im Konto | Der Nutzer prüft die Geräteliste nach Phase 0 von Hand. Vorlage mit Platzhaltern aus R15. | offen [U] |
 | OP-7 | Lebensdauer des Refresh-Tokens | Aus `expires_in` ist nur die Lebensdauer des Zugriffstokens bekannt (60 Minuten laut AUD). Das Refresh-Token zeigt sich nur über längere Beobachtung. | offen [U] |
 | OP-8 | Abhängigkeit | Entschieden: Eigenbau. Neubewertung nur bei einem Phase-0-Befund, bei dem `aioamazondevices` gelingt und der Eigenbau nicht. | entschieden [D] |
 | OP-9 | Mehrere Konten, Rate-Limits | Ein Versuch in Phase 0, keine automatische Wiederholung, höchstens ein Tausch je Shop und Zyklus. | offen [U] |
-| OP-10 | Form der Zurückweisung eines ungültigen Tokens und Rotation des Refresh-Tokens | Phase 0, Schritt 97 und Schritt 80. Danach `PERMANENT_CODES` füllen. | offen [U] |
+| OP-10 | Form der Zurückweisung eines ungültigen Tokens und Rotation des Refresh-Tokens | Phase 0, Schritt 97 und Schritt 80. Danach `PERMANENT_CODES` füllen. | **Teilweise beantwortet (Live):** Ungültiger Token beim Austausch: HTTP 400 Bad_Request, `error_codes` = `InvalidToken`. `PERMANENT_CODES` enthält `InvalidToken` (Task 15.2, nur Refresh/Austausch mit 400/401/403). Rotation des Refresh-Tokens ist offen. |
 | OP-11 | Anforderungskonflikt 17.3 und 17.9 (Status, Dauer, Länge sind Ziffernfolgen) | **Entschieden.** Status als Reason-Phrase, Dauer als `0.4s`, Länge als `4.8e4B`; 17.3 in den Anforderungen angepasst, 17.9 unverändert (Abschnitt „Zahlen und Maskierung“). | entschieden [D] |
 | OP-12 | Freigabehinweis (`resend-approval-alert`) ist in AUD belegt, in den Anforderungen aber kein eigener Ursachenschlüssel | **Entschieden.** Eigener Schlüssel `amazon_approval_required` mit Text in `strings.json` und `translations/de.json`, Ereignisse 45 und 46, Schritt `amazon_approval`, Anforderungen 7.8 bis 7.10 (Abschnitt „Freigabehinweis“). Wiederholung ohne Passwort: Fortsetzung der laufenden Anmeldung ist **[U]**, siehe OP-15. | entschieden [D] |
 | OP-13 | Abbruch des Flows im Schritt `amazon_registered` lässt eine Registrierung zurück | Prüfung beim Umsetzen, ob Home Assistant einen Entfernen-Hook am Flow bietet; sonst README-Hinweis | offen [U] |

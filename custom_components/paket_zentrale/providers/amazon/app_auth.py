@@ -17,7 +17,7 @@ import json
 import secrets
 import time as _time
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from email.utils import parsedate_to_datetime
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
@@ -27,7 +27,6 @@ from aiohttp import ClientError, ClientSession, ClientTimeout
 from ...amazon_flow import generate_totp
 from .app_errors import ERROR_KEYS, AppAuthFailure, Reason, classify_response
 from .app_models import (
-    DEFAULT_STORE,
     STORES,
     AppRegistration,
     CookieRecord,
@@ -69,17 +68,6 @@ TOTP_STEP_SECONDS = 30
 _HALF_WINDOW_SECONDS = TOTP_STEP_SECONDS // 2
 
 _EXTRA_HOSTS = frozenset({"amazon.com", "www.amazon.com", API_HOST})
-
-#: Diagnose-Release (design "Phase 0: Prototyp als Diagnose-Release"). Schaltet
-#: nur die Probe-Schritte P0-7 bis P0-10 frei (Varianten B/C des Cookie-Tauschs,
-#: zweite Bestell-URL, Probe mit ungültigem Token, Cleanup-Deregistrierung).
-#: Wird im Endrelease entfernt (Aufgabe 15.1); kein Wegwerfcode.
-PROBE_MODE = True
-
-#: Zweite Bestell-URL für die Phase-0-Probe (Schritt 96, Design-Tabelle "Ablauf
-#: des Versuchs"). ``client.ORDER_HISTORY`` bleibt die reguläre URL (Variante A).
-PROBE_ORDER_HISTORY_URL = "/gp/your-account/order-history"
-
 
 def create_code_verifier() -> str:
     """Return a PKCE verifier: base64url without padding of 32 random bytes."""
@@ -538,16 +526,11 @@ class AppAuthClient:
         http: ClientSession,
         store: str,
         trace: LoginTrace,
-        *,
-        probe: bool = False,
     ) -> None:
         self.http = http
         self.store = STORES.get(store) or STORES[next(iter(STORES))]
         self.trace = trace
-        self.probe = probe
         self._stores = [self.store.store]
-        #: Payload of the last successful registration (used by the Phase-0 probe, variant C).
-        self.register_response: object = None
         #: Challenge left over when the automatic TOTP failed (manual entry may follow).
         self.last_pending: PendingMfa | None = None
         #: ``frc`` start cookie of this login; registration must send the same value.
@@ -573,7 +556,6 @@ class AppAuthClient:
             stores=1,
             has_totp=bool(totp_secret),
             flow="user",
-            probe=self.probe,
         )
         code_verifier = create_code_verifier()
         serial = secrets.token_hex(16).upper()
@@ -798,7 +780,6 @@ class AppAuthClient:
         response = await self._api_post(
             "amazon_register", 60, "register", f"{API_BASE_URL}/auth/register", json_body=body,
         )
-        self.register_response = response.payload
         success = _mapping(_mapping(_mapping(response.payload).get("response")).get("success"))
         tokens = _mapping(success.get("tokens"))
         bearer = _mapping(tokens.get("bearer"))
@@ -920,77 +901,6 @@ class AppAuthClient:
             response, info, variant=variant, event="amazon_cookie_exchange", step=90,
         )
 
-    async def probe_exchange_cookies_variant_b(
-        self, reg: AppRegistration, store: str,
-    ) -> ShopCookies:
-        """Probe step P0-7 (91, R19): cookie exchange via ``api.amazon.com/auth/token``.
-
-        Only active in ``PROBE_MODE``/``self.probe`` (design "Phase 0").
-        Variant B differs from variant A in host and ``domain`` value
-        (``www.amazon.<tld>`` instead of the leading-dot cookie domain).
-        """
-        if not (PROBE_MODE and self.probe):
-            raise AppAuthFailure(Reason.UNKNOWN_ERROR, step=91)
-        info = self._store_info(store)
-        self.trace.register_secret(reg.refresh_token)
-        form = {
-            "app_name": APP_NAME,
-            "app_version": APP_VERSION,
-            "source_token": reg.refresh_token,
-            "requested_token_type": "auth_cookies",
-            "source_token_type": "refresh_token",
-            "domain": info.host,
-        }
-        response = await self._api_post(
-            "amazon_probe_cookie_exchange_b", 91, "exchange",
-            f"{API_BASE_URL}/auth/token", form=form,
-            stores=[info.store], fail_fields={"store": info.store, "variant": "B"},
-        )
-        return self._cookies_from_exchange_response(
-            response, info, variant="B", event="amazon_probe_cookie_exchange_b", step=91,
-        )
-
-    def probe_cookies_from_register_response(
-        self, reg_response: object, store: str,
-    ) -> ShopCookies:
-        """Probe step P0-7 (92, R16/R20): cookies already present in the register answer.
-
-        Pure/offline (design table: event 92 carries no HTTP fields). Reads
-        ``tokens.website_cookies`` and the session-token/language cookies
-        AAD derives from ``store_authentication_cookie`` (R20); the real
-        usefulness for the order page is unbelegt (OP-1), hence a probe.
-        Only active in ``PROBE_MODE``/``self.probe``.
-        """
-        if not (PROBE_MODE and self.probe):
-            raise AppAuthFailure(Reason.UNKNOWN_ERROR, step=92)
-        info = self._store_info(store)
-        payload = _mapping(reg_response)
-        success = _mapping(_mapping(payload.get("response")).get("success"))
-        tokens = _mapping(success.get("tokens"))
-        records: list[CookieRecord] = []
-        raw_cookies = tokens.get("website_cookies")
-        for item in raw_cookies if isinstance(raw_cookies, list) else []:
-            entry = _mapping(item)
-            name, value = entry.get("Name"), entry.get("Value")
-            if isinstance(name, str) and name and isinstance(value, str):
-                clean = _clean_cookie_value(value)
-                self.trace.register_secret(clean)
-                records.append(CookieRecord(name=name, value=clean, domain=info.domain))
-        store_cookie = tokens.get("store_authentication_cookie")
-        session_value = store_cookie if isinstance(store_cookie, str) else None
-        if session_value is None:
-            session_value = _mapping(store_cookie).get("cookie")
-        if isinstance(session_value, str) and session_value:
-            clean = _clean_cookie_value(session_value)
-            self.trace.register_secret(clean)
-            records.append(CookieRecord(name="session-token", value=clean, domain=info.domain))
-        records.append(CookieRecord(name="lc-acbit", value=info.language, domain=info.domain))
-        names = list(dict.fromkeys(r.name for r in records))
-        self.trace.event("amazon_probe_cookies_from_register", cookie_names=names)
-        return ShopCookies(
-            registration=self.store.store, obtained_at=_time.time(), variant="C", cookies=tuple(records),
-        )
-
     def _store_info(self, store: str) -> StoreInfo:
         info = STORES.get(store)
         if info is None:
@@ -1062,24 +972,17 @@ class AppAuthClient:
         )
         self.trace.http("amazon_deregister", response.record, purpose=purpose)
 
-    # -- probe steps (Phase 0, design "Ablauf des Versuchs") --------------
+    # -- order page (step 95) ----------------------------------------------
 
-    async def fetch_orders(
-        self, cookies: ShopCookies, store: str, *, path: str = ORDER_HISTORY,
-    ) -> tuple[str, bool]:
-        """Step 95 (or probe step 96 with the alternative URL): one GET of the order page.
+    async def fetch_orders(self, cookies: ShopCookies, store: str) -> tuple[str, bool]:
+        """Step 95: one GET of the order page (``ORDER_HISTORY``).
 
-        Applies ``cookies`` as a ``Cookie`` header (no cookie jar write), so
-        several variants/URLs can be probed independently without mutating
-        shared session state. Returns the HTML and whether it is the
-        authenticated order page (``js-yo-main-content``, Property/OP-1).
-        ``path`` must start with ``/``.
+        Applies ``cookies`` as a ``Cookie`` header (no cookie jar write).
+        Returns the HTML and whether it is the authenticated order page
+        (``js-yo-main-content``, parser without error).
         """
-        event, step = ("amazon_orders_fetch", 95) if path == ORDER_HISTORY else (
-            "amazon_probe_orders_alt_url", 96,
-        )
-        if event == "amazon_probe_orders_alt_url" and not (PROBE_MODE and self.probe):
-            raise AppAuthFailure(Reason.UNKNOWN_ERROR, step=step)
+        path = ORDER_HISTORY
+        event, step = "amazon_orders_fetch", 95
         info = self._store_info(store)
         header = _cookie_header({c.name: c.value for c in cookies.matching_cookies(store)})
         headers = self._headers(f"https://{info.host}{path}", None)
@@ -1106,68 +1009,11 @@ class AppAuthClient:
         )
         return html, authenticated and parcels_ok
 
-    async def probe_invalid_token(self, store: str, *, target: Literal["exchange", "refresh"] = "exchange") -> None:
-        """Step 97: send a deliberately invalid token, log only status and error codes.
-
-        No secret is involved (the token is a fixed placeholder, never a
-        real one), so nothing needs to be registered with the trace. Only
-        active in ``PROBE_MODE``/``self.probe``; never raises, because the
-        rejection itself is the result (design: "Form der Zurückweisung").
-        Bypasses ``_api_post`` (it would raise on the very rejection this
-        probe wants to observe) and reads status/error code directly.
-        """
-        if not (PROBE_MODE and self.probe):
-            raise AppAuthFailure(Reason.UNKNOWN_ERROR, step=97)
-        info = self._store_info(store)
-        placeholder = "Atnr|invalid-probe-token-0000000000000000000000000000"
-        if target == "exchange":
-            url, form = f"https://{info.host}/ap/exchangetoken/cookies", {
-                "app_name": APP_NAME, "app_version": APP_VERSION, "source_token": placeholder,
-                "requested_token_type": "auth_cookies", "source_token_type": "refresh_token",
-                "domain": info.domain,
-            }
-        else:
-            url, form = f"{API_BASE_URL}/auth/token", {
-                "app_name": APP_NAME, "app_version": APP_VERSION, "source_token": placeholder,
-                "source_token_type": "refresh_token", "requested_token_type": "access_token",
-            }
-        if not is_allowed_url(url, [info.store]):
-            return
-        headers = {
-            "Accept": "application/json", "Accept-Language": self.store.language,
-            "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded",
-        }
-        start = _time.monotonic()
-        try:
-            async with self.http.post(
-                url, data=form, headers=headers, timeout=REQUEST_TIMEOUT, allow_redirects=False,
-            ) as response:
-                status = getattr(response, "status", None)
-                status = status if isinstance(status, int) else None
-                await response.text()
-                try:
-                    payload: object | None = await response.json(content_type=None)
-                except (ValueError, ClientError):
-                    payload = None
-        except (ClientError, TimeoutError) as err:
-            self.trace.event(
-                "amazon_probe_invalid_token", "info", target=target, error_codes=[], exc=type(err).__name__,
-            )
-            return
-        code = _error_code(payload)
-        record = HttpRecord(
-            method="POST", url=url, status=status, duration=_time.monotonic() - start,
-        )
-        self.trace.http(
-            "amazon_probe_invalid_token", record,
-            target=target, error_codes=[code] if code else [],
-        )
-
     async def cleanup_registration(self, reg: AppRegistration) -> None:
-        """Step P0-10 (98): best-effort deregistration when the probe found no usable page.
+        """Step 98: best-effort deregistration when no usable order page was reached.
 
         Never raises: any failure of ``deregister`` is swallowed, because a
-        failed cleanup must not hide the probe's real result.
+        failed cleanup must not hide the real result.
         """
         try:
             await self.deregister(reg, purpose="cleanup")
@@ -1741,99 +1587,6 @@ class _AuthCode:
     code: str
     code_verifier: str
     serial: str
-
-
-@dataclass(frozen=True, slots=True)
-class ProbeCombination:
-    """One tried (cookie variant, order URL) pair of the Phase-0 probe (P0-7/P0-8)."""
-
-    variant: str  # "A", "B" or "C"
-    path: str
-    ok: bool
-    #: Cookies of this combination (kept for the entry when it is the winner).
-    cookies: object | None = field(default=None, compare=False, repr=False)
-
-
-@dataclass(frozen=True, slots=True)
-class ProbeResult:
-    """Outcome of ``run_probe`` for one shop: whether any combination worked.
-
-    ``winner`` is the first working combination (design: "Abbruch- und
-    Weiter-Kriterien", OP-1 row). ``combinations`` lists every attempt made,
-    in order, for the manual evaluation at checkpoint 7.
-    """
-
-    store: str
-    combinations: tuple[ProbeCombination, ...]
-
-    @property
-    def winner(self) -> ProbeCombination | None:
-        return next((c for c in self.combinations if c.ok), None)
-
-    @property
-    def ok(self) -> bool:
-        return self.winner is not None
-
-
-async def run_probe(
-    client: AppAuthClient,
-    reg_response: object,
-    reg: AppRegistration,
-    stores: list[str],
-) -> dict[str, ProbeResult]:
-    """Run the Phase-0 probe steps P0-7 to P0-10 for every configured shop.
-
-    Tries, per shop, cookie-exchange variant A (R18), B (R19, step 91) and C
-    (cookies already in the register response, step 92, R16/R20), each
-    against both the regular order URL and the alternative one (step 96).
-    Only active in ``PROBE_MODE``/``client.probe``; callers outside the
-    probe keep using ``exchange_cookies``/``fetch_orders`` directly (those
-    two steps -- 90 and 95 -- stay in the final release, see design
-    "Form. Ein Vorab-Release").
-
-    Returns one ``ProbeResult`` per shop. Never raises for a failed
-    combination (it is simply recorded as ``ok=False``); only step 97
-    (invalid-token probe) and step 98 (cleanup) are also executed here, as
-    required by the "Ablauf des Versuchs" table.
-    """
-    if not (PROBE_MODE and client.probe):
-        raise AppAuthFailure(Reason.UNKNOWN_ERROR, step=0)
-    results: dict[str, ProbeResult] = {}
-    any_ok = False
-    for store in stores:
-        combos: list[ProbeCombination] = []
-        cookie_sets: list[tuple[str, object]] = []
-        try:
-            cookie_sets.append(("A", await client.exchange_cookies(reg, store, variant="A")))
-        except AppAuthFailure:
-            pass
-        try:
-            cookie_sets.append(("B", await client.probe_exchange_cookies_variant_b(reg, store)))
-        except AppAuthFailure:
-            pass
-        try:
-            cookie_sets.append(("C", client.probe_cookies_from_register_response(reg_response, store)))
-        except AppAuthFailure:
-            pass
-        for variant, cookies in cookie_sets:
-            for path in (ORDER_HISTORY, PROBE_ORDER_HISTORY_URL):
-                try:
-                    _html, ok = await client.fetch_orders(cookies, store, path=path)
-                except AppAuthFailure:
-                    ok = False
-                combos.append(ProbeCombination(variant=variant, path=path, ok=ok, cookies=cookies))
-                if ok:
-                    any_ok = True
-        results[store] = ProbeResult(store=store, combinations=tuple(combos))
-    try:
-        await client.probe_invalid_token(store=stores[0] if stores else DEFAULT_STORE, target="exchange")
-    except AppAuthFailure:
-        pass
-    if not any_ok:
-        # Design "Ablauf des Versuchs" P0-10: no entry is created, so the
-        # fresh device registration is removed again (best effort).
-        await client.cleanup_registration(reg)
-    return results
 
 
 def reason_key(reason: Reason) -> str:

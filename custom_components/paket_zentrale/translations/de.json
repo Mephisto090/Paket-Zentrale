@@ -40,9 +40,8 @@
           "username": "Benutzername oder E-Mail (leer lassen = gespeicherten Wert behalten)",
           "password": "Passwort (leer lassen = gespeicherten Wert behalten)",
           "amazon_stores": "Amazon-Shops (leer lassen = gespeicherten Wert behalten)",
-          "token": "Neue Sitzung als JSON (optional)",
-          "amazon_totp_secret": "Neuer Amazon-Authentifikator-Schlüssel (leer lassen = aktuellen behalten)",
-          "amazon_otp": "Amazon-Einmalkennwort (leer lassen, wenn Amazon keines verlangt)"
+          "token": "Browser-Sitzung als JSON (optional, ersetzt den App-Login)",
+          "amazon_totp_secret": "Neuer Amazon-Authentifikator-Schlüssel (leer lassen = aktuellen behalten)"
         }
       },
       "dhl_browser": {
@@ -50,13 +49,6 @@
         "description": "Die Anmeldung kann nicht automatisch aus deinem Browser übernommen werden, weil Home Assistant im Docker-Container läuft. Öffne den Link in Chrome und melde dich bei DHL an. Wenn danach eine leere Seite erscheint, drücke F12 und öffne „Network“. Aktiviere „Preserve log“, wiederhole die Anmeldung und wähle den roten Eintrag „login?code=...“. Unter „Headers“ kopierst du den kompletten Wert bei „Location“. Er muss mit dhllogin:// beginnen. Füge diese komplette Location-URL hier ein und klicke OK.\n\nDHL-Anmelde-URL:\n{dhl_auth_url}",
         "data": {
           "dhl_login_code": "Zurückgegebene DHL-Browser-URL"
-        }
-      },
-      "amazon_totp": {
-        "title": "Amazon-OTP bestätigen",
-        "description": "Kopiere den angezeigten OTP auf die Amazon-Seite, um die Einrichtung des Authentifikators zu bestätigen. Der Code ändert sich alle 30 Sekunden. Bestätige ihn bei Amazon und klicke danach hier auf OK. Der OTP wird nicht gespeichert.",
-        "data": {
-          "amazon_otp": "Aktueller Amazon-OTP"
         }
       },
       "amazon_otp": {
@@ -67,14 +59,15 @@
           "No code received - restart login": "Kein Code erhalten – Anmeldung erneut starten"
         }
       },
-      "amazon_2fa_confirm": {
-        "title": "Amazon-2FA bestätigen",
-        "description": "Drücke OK, um die Amazon-Anmeldung zu starten. Amazon sendet anschließend bei Bedarf ein Einmalkennwort. Gib den Code nach dem Empfang im nächsten Schritt ein.",
-        "data": {}
-      },
       "amazon_approval": {
         "title": "Amazon-Anmeldung bestätigen",
-        "description": "Amazon verlangt eine Freigabe dieser Anmeldung. Öffne die Amazon-App oder den Link in der E-Mail von Amazon, bestätige die Anmeldung und klicke danach hier auf OK. Das Passwort musst du nicht erneut eingeben."
+        "description": "Amazon verlangt eine Freigabe dieser Anmeldung. Öffne die Amazon-App oder den Link in der E-Mail von Amazon, bestätige die Anmeldung und klicke danach hier auf OK. Das Passwort musst du nicht erneut eingeben.",
+        "data": {}
+      },
+      "amazon_registered": {
+        "title": "{provider}-Gerät registriert",
+        "description": "Paket-Zentrale wurde als Gerät „{device_name}“ in deinem Amazon-Konto registriert. Du kannst die Registrierung jederzeit in deinem Amazon-Konto in der Liste der Geräte und Apps widerrufen. Klicke auf OK, um die Einrichtung abzuschließen.",
+        "data": {}
       }
     },
     "abort": {
@@ -90,16 +83,19 @@
       "No code received - restart login": "Amazon hat keinen Code zugestellt. Starte die Anmeldung erneut, um einen neuen Code anzufordern.",
       "amazon_otp_missing": "Gib das Amazon-Einmalkennwort ein. Ohne diesen Code kann die Anmeldung nicht abgeschlossen werden.",
       "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut.",
-      "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Löse es manuell, indem du dich im Browser bei Amazon anmeldest, und versuche es dann erneut.",
+      "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Löse es manuell, indem du dich im Browser bei Amazon anmeldest, und versuche es dann erneut. Alternativ füge die exportierte Browser-Sitzung in „Token oder Browser-Code“ ein (Benutzername und Passwort leer lassen).",
       "amazon_credentials_rejected": "Amazon hat die Zugangsdaten nicht akzeptiert. Prüfe E-Mail-Adresse und Passwort und versuche es erneut.",
       "amazon_unavailable": "Amazon ist derzeit nicht erreichbar oder hat einen Fehler gemeldet. Versuche es später erneut.",
-      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich im Browser bei Amazon an, um Hinweise zu bestätigen, und versuche es dann erneut.",
+      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich im Browser bei Amazon an, um Hinweise zu bestätigen, und versuche es dann erneut. Alternativ füge die exportierte Browser-Sitzung in „Token oder Browser-Code“ ein (Benutzername und Passwort leer lassen).",
       "amazon_otp_rejected": "Amazon hat den Einmalcode nicht akzeptiert. Gib einen aktuellen Code manuell ein oder prüfe den hinterlegten Authentifikator-Schlüssel und die Geräteuhrzeit.",
       "amazon_approval_required": "Amazon verlangt eine Freigabe dieser Anmeldung. Bestätige sie in der Amazon-App oder über den Link in der E-Mail von Amazon und klicke danach erneut auf OK.",
-      "amazon_registration_failed": "Amazon hat die Geräteregistrierung nicht akzeptiert. Versuche es später erneut oder nutze den Import einer Browser-Sitzung.",
-      "amazon_cookie_exchange_insufficient": "Die App-Anmeldung hat funktioniert, aber Amazon hat die Bestellseite nicht freigegeben. Es wurde kein Eintrag angelegt. Nutze stattdessen den Import einer Browser-Sitzung.",
+      "amazon_registration_failed": "Amazon hat die Geräteregistrierung nicht akzeptiert. Versuche es später erneut oder füge die exportierte Browser-Sitzung in „Token oder Browser-Code“ ein (Benutzername und Passwort leer lassen).",
+      "amazon_cookie_exchange_insufficient": "Die App-Anmeldung hat funktioniert, aber Amazon hat die Bestellseite nicht freigegeben. Es wurde kein Eintrag angelegt. Füge stattdessen die exportierte Browser-Sitzung in „Token oder Browser-Code“ ein (Benutzername und Passwort leer lassen).",
       "amazon_totp_secret_invalid": "Der Amazon-Authentifikator-Schlüssel ist ungültig. Prüfe den Base32-Schlüssel; es wurde keine Anfrage an Amazon gesendet.",
-      "amazon_unknown_error": "Bei der Amazon-Anmeldung ist ein unerwarteter Fehler aufgetreten. Die Korrelations-ID steht im Log. Versuche es erneut."
+      "amazon_unknown_error": "Bei der Amazon-Anmeldung ist ein unerwarteter Fehler aufgetreten. Die Korrelations-ID steht im Log. Versuche es erneut.",
+      "amazon_rate_limited": "Amazon begrenzt die Anfragen. Warte eine Weile und versuche es später erneut.",
+      "amazon_token_rejected": "Amazon akzeptiert die gespeicherte Geräteregistrierung nicht mehr. Melde dich erneut an, um das Gerät neu zu registrieren.",
+      "amazon_otp_not_received": "Amazon hat keinen Code zugestellt. Starte die Anmeldung erneut, um einen neuen Code anzufordern."
     }
   },
   "options": {

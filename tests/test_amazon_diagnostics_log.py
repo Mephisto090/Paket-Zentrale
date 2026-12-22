@@ -44,7 +44,7 @@ def test_trace_success_and_failure(caplog):
     trace = dl.LoginTrace(strict=True)
     assert re.fullmatch(r"[a-z]{8}", trace.cid)
     trace.register_secret("topsecret-pw")
-    trace.event("amazon_login_start", profile="alexa_ios", stores=1, has_totp=True, flow="user", probe=False)
+    trace.event("amazon_login_start", profile="alexa_ios", stores=1, has_totp=True, flow="user")
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     record = dl.HttpRecord("POST", "https://www.amazon.de/ap/signin?x=topsecret-pw", 200, 0.6, 31000,
                            "text/html; charset=utf-8", set_cookies=["session-id"])

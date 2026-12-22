@@ -40,9 +40,8 @@
           "username": "Username or e-mail (leave empty to keep saved value)",
           "password": "Password (leave empty to keep saved value)",
           "amazon_stores": "Amazon stores (leave empty to keep saved value)",
-          "token": "New session as JSON (optional)",
-          "amazon_totp_secret": "New Amazon authenticator secret (leave empty to keep current)",
-          "amazon_otp": "Amazon one-time password (leave empty if Amazon does not ask for it)"
+          "token": "Browser session as JSON (optional, replaces the app login)",
+          "amazon_totp_secret": "New Amazon authenticator secret (leave empty to keep current)"
         }
       },
       "dhl_browser": {
@@ -50,13 +49,6 @@
         "description": "The login cannot be transferred automatically from your browser because Home Assistant runs in a Docker container. Open the link in Chrome and sign in to DHL. If a blank page appears afterwards, press F12 and open “Network”. Enable “Preserve log”, repeat the login, and select the red “login?code=...” request. Under “Headers”, copy the complete value of “Location”. It must start with dhllogin://. Paste the complete Location URL here and click Submit.\n\nDHL login URL:\n{dhl_auth_url}",
         "data": {
           "dhl_login_code": "Returned DHL browser URL"
-        }
-      },
-      "amazon_totp": {
-        "title": "Amazon OTP confirmation",
-        "description": "Copy the displayed OTP to the Amazon page to confirm the authenticator setup. The code changes every 30 seconds. After confirming it on Amazon, click Submit here. The OTP is not stored.",
-        "data": {
-          "amazon_otp": "Current Amazon OTP"
         }
       },
       "amazon_otp": {
@@ -67,14 +59,15 @@
           "No code received - restart login": "No code received – restart login"
         }
       },
-      "amazon_2fa_confirm": {
-        "title": "Confirm Amazon two-factor authentication",
-        "description": "Press OK to start the Amazon login. Amazon will then send a one-time password if required. After the code arrives, enter it in the next step.",
-        "data": {}
-      },
       "amazon_approval": {
         "title": "Confirm the Amazon sign-in",
-        "description": "Amazon asks you to approve this sign-in. Open the Amazon app or the link in the e-mail from Amazon, confirm the sign-in, and then click OK here. The login continues without entering the password again."
+        "description": "Amazon asks you to approve this sign-in. Open the Amazon app or the link in the e-mail from Amazon, confirm the sign-in, and then click OK here. The login continues without entering the password again.",
+        "data": {}
+      },
+      "amazon_registered": {
+        "title": "{provider} device registered",
+        "description": "Paket-Zentrale was registered with your Amazon account as the device “{device_name}”. You can revoke the registration at any time in your Amazon account under the list of devices and apps. Click OK to finish the setup.",
+        "data": {}
       }
     },
     "abort": {
@@ -90,16 +83,19 @@
       "No code received - restart login": "Amazon did not provide a code. Start the login again to request a new code.",
       "amazon_otp_missing": "Enter the Amazon one-time password to continue, or wait for Amazon to send it.",
       "amazon_login_failed": "Amazon login could not be completed. Check the credentials and try again.",
-      "amazon_captcha_required": "Amazon requires a CAPTCHA. Solve it manually by signing in to Amazon in a browser, then try again.",
+      "amazon_captcha_required": "Amazon requires a CAPTCHA. Solve it manually by signing in to Amazon in a browser, then try again. Alternatively, paste the exported browser session into “Token or browser code” (leave username and password empty).",
       "amazon_credentials_rejected": "Amazon did not accept the credentials. Check the e-mail address and password and try again.",
       "amazon_unavailable": "Amazon is currently not reachable or returned an error. Try again later.",
-      "amazon_unknown_page": "Amazon returned an unexpected page. Sign in to Amazon in a browser to resolve any notices, then try again.",
+      "amazon_unknown_page": "Amazon returned an unexpected page. Sign in to Amazon in a browser to resolve any notices, then try again. Alternatively, paste the exported browser session into “Token or browser code” (leave username and password empty).",
       "amazon_otp_rejected": "Amazon did not accept the one-time code. Enter a current code manually or check the stored authenticator secret and the device time.",
       "amazon_approval_required": "Amazon asks for an approval of this sign-in. Confirm it in the Amazon app or via the link in the e-mail from Amazon, then click OK again.",
-      "amazon_registration_failed": "Amazon did not accept the device registration. Try again later or use the browser session import.",
-      "amazon_cookie_exchange_insufficient": "The app login worked, but Amazon did not release the order page. No entry was created. Use the browser session import instead.",
+      "amazon_registration_failed": "Amazon did not accept the device registration. Try again later or paste the exported browser session into “Token or browser code” (leave username and password empty).",
+      "amazon_cookie_exchange_insufficient": "The app login worked, but Amazon did not release the order page. No entry was created. Paste the exported browser session into “Token or browser code” instead (leave username and password empty).",
       "amazon_totp_secret_invalid": "The Amazon authenticator secret is invalid. Check the Base32 key; no request was sent to Amazon.",
-      "amazon_unknown_error": "An unexpected error occurred during the Amazon login. Check the log for the correlation ID and try again."
+      "amazon_unknown_error": "An unexpected error occurred during the Amazon login. Check the log for the correlation ID and try again.",
+      "amazon_rate_limited": "Amazon is limiting requests. Wait a while and try again later.",
+      "amazon_token_rejected": "Amazon no longer accepts the stored device registration. Sign in again to register the device anew.",
+      "amazon_otp_not_received": "Amazon did not provide a code. Start the login again to request a new code."
     }
   },
   "options": {

@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ARCHIVE_DAYS,
+    CONF_AMAZON_APP,
     CONF_AMAZON_OTP,
     CONF_DHL_LOGIN_CODE,
     CONF_DEBUG_LOGGING,
@@ -124,8 +125,8 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
                 stage=self.provider_auth_stage,
                 exception=type(err).__name__,
             )
-            if self.provider_name == "dhl":
-                # Transiente DHL-Fehler: kein Reauth, Sitzung bleibt erhalten.
+            if self.provider_name == "dhl" or getattr(self.provider, "uses_app_login", False):
+                # Transiente Fehler: kein Reauth, Sitzung, Daten und letzte Pakete bleiben.
                 raise UpdateFailed(str(err)) from err
             return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
@@ -218,6 +219,22 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
 
     def _persist_provider_session(self) -> None:
         """Persist rotated provider tokens even when a later fetch step fails."""
+        trace = getattr(self.provider, "login_trace", None)
+        if trace is not None:
+            traces = self.hass.data.setdefault(DOMAIN, {}).setdefault("amazon_trace", {})
+            traces[self.entry.entry_id] = trace
+        app_state = getattr(self.provider, "app_state", None)
+        if app_state:
+            # App login: persist the rotated tokens/cookies (only when changed).
+            data = dict(self.entry.data)
+            data.pop(CONF_AMAZON_OTP, None)
+            data[CONF_AMAZON_APP] = app_state
+            self.hass.config_entries.async_update_entry(self.entry, data=data)
+            self.provider.mark_app_state_clean()
+            return
+        if getattr(self.provider, "uses_app_login", False):
+            # Unchanged app state: never write the legacy token.
+            return
         try:
             session_data = self.provider.session_data
         except AttributeError:

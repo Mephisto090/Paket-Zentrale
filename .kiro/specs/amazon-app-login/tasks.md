@@ -177,11 +177,11 @@ Die Implementierung ist Python mit `pytest` und `hypothesis`, wie im Projekt üb
     - Kurzer README-Hinweis mit der Logger-Konfiguration für den Live-Versuch (`custom_components.paket_zentrale.providers.amazon: debug`)
     - _Requirements: 17.14_
 
-  - [-] 6.2 Vorab-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
+  - [x] 6.2 Vorab-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
     - Vor Tag und Push den Nutzer um Bestätigung bitten; ohne Bestätigung nichts taggen oder pushen
     - _Requirements: 17.1_
 
-- [~] 7. Checkpoint - Live-Ergebnis Phase 0 auswerten und Weiter/Abbruch entscheiden
+- [x] 7. Checkpoint - Live-Ergebnis Phase 0 auswerten und Weiter/Abbruch entscheiden
   - **Wartet auf den Nutzer.** Keine weitere Aufgabe starten, bevor der Nutzer das Live-Ergebnis geliefert und Weiter oder Abbruch entschieden hat
   - Den Nutzer um das maskierte Debug-Log (Korrelations-ID, Zeilen mit `trail=`) und die Beobachtung der Geräteliste im Amazon-Konto bitten
   - Befunde gegen die Weiter- und Abbruch-Kriterien im Design prüfen (OP-3, OP-1, OP-2, OP-5, OP-6, OP-7, OP-10, OP-15); Ergebnis mit Datum im Abschnitt „Offene Punkte“ des Designs nachtragen
@@ -189,135 +189,135 @@ Die Implementierung ist Python mit `pytest` und `hypothesis`, wie im Projekt üb
   - Bei „Weiter“: gewählte Variante und URL für den Cookie-Tausch sowie `PERMANENT_CODES` aus Schritt 97 festhalten
   - _Requirements: 4.1, 4.5, 4.6, 5.5, 7.5, 15.3_
 
-- [ ] 8. Config-Flow vollständig umsetzen
-  - [~] 8.1 Schritte und Fehlerabbildung ausbauen
+- [x] 8. Config-Flow vollständig umsetzen
+  - [x] 8.1 Schritte und Fehlerabbildung ausbauen
     - Schritt `credentials` mit Browser-Import (nur `token` ohne Zugangsdaten → `auth_method = "browser_cookies"`), `amazon_otp` mit Zustellweg und Option „Neu starten“, automatischer TOTP-Versuch mit Nachbarfenster, Abschlussschritt `amazon_registered` (Gerätename und Widerrufshinweis)
     - Vollständige Fehlerabbildung inklusive Fallback-Formular mit Hinweis auf den Browser-Import für `amazon_captcha_required`, `amazon_unknown_page`, `amazon_registration_failed`, `amazon_cookie_exchange_insufficient`; kein Fallback-Angebot bei `amazon_approval_required`
     - Schritte `amazon_totp` und `amazon_2fa_confirm` entfallen für den App-Login
     - _Properties: 9, 15_
     - _Requirements: 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.4, 4.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.7, 7.8, 7.9, 10.3, 15.1, 15.3_
 
-  - [~] 8.2 Reauth mit `amazon_approval_required` und Vorbelegung
+  - [x] 8.2 Reauth mit `amazon_approval_required` und Vorbelegung
     - `reauth_confirm` mit gespeicherter E-Mail, Passwort, Shops und TOTP-Secret als Vorgabe, optionalem Feld `token` für den Browser-Import
     - Bei Erfolg alte Registrierung best-effort deregistrieren und ersetzen, `auth_method = "app"`, bei Legacy-Einträgen `token` entfernen, Kontoname, Shops, Optionen, Entitäten und Registry unverändert; bei Fehler `async_update_entry` nicht aufrufen
     - _Requirements: 3.3, 6.3, 6.4, 12.3, 12.4, 12.5, 15.4_
 
-  - [~] 8.3 Texte in `strings.json` und `translations/de.json` vervollständigen
+  - [x] 8.3 Texte in `strings.json` und `translations/de.json` vervollständigen
     - Alle Ursachenschlüssel (`amazon_credentials_rejected`, `amazon_otp_rejected`, `amazon_captcha_required`, `amazon_unavailable`, `amazon_unknown_page`, `amazon_unknown_error`, `amazon_totp_secret_invalid`, `amazon_registration_failed`, `amazon_cookie_exchange_insufficient`, `amazon_approval_required`) in Deutsch und Englisch, dazu die Schritte `amazon_otp`, `amazon_approval`, `amazon_registered`
     - Texte für `amazon_approval_required` wörtlich nach Design (Deutsch und Englisch); veraltete Texte der Schritte `amazon_totp` und `amazon_2fa_confirm` entfernen
     - _Requirements: 7.6, 7.8, 10.3_
 
-  - [~] 8.4 Test auf Schlüsselkonsistenz
+  - [x] 8.4 Test auf Schlüsselkonsistenz
     - Vergleich der Fehlerschlüssel und Schritte in `strings.json` und `translations/de.json` mit der Menge im Code; `amazon_approval_required` in beiden Dateien vorhanden
     - _Requirements: 7.6, 7.8_
 
-  - [~] 8.5 Beispieltests für den vollständigen Flow
+  - [x] 8.5 Beispieltests für den vollständigen Flow
     - Fallback-Formular bei CAPTCHA, `unknown_page`, Registrierung und Tausch; CVF mit Zustellweg; Nachbarfenster; Abschlussschritt mit Gerätename; Browser-Import nur mit Token; Reauth von Legacy- und App-Einträgen (Vorbelegung, Ersetzen der Registrierung, unveränderte Daten bei Fehler)
     - _Requirements: 2.3, 2.5, 3.3, 6.3, 6.4, 10.3, 12.3, 12.5, 15.1, 15.3_
 
-- [ ] 9. Migration (`MINOR_VERSION` 2)
-  - [~] 9.1 `ConfigFlow.MINOR_VERSION = 2` und `async_migrate_entry`
+- [x] 9. Migration (`MINOR_VERSION` 2)
+  - [x] 9.1 `ConfigFlow.MINOR_VERSION = 2` und `async_migrate_entry`
     - `VERSION` bleibt 1; `async_migrate_entry` (Minor 1 → 2) ruft `migrate_legacy_data` auf und schreibt mit `async_update_entry(..., data=..., minor_version=2)`
     - Keine automatische Umstellung auf den App-Login; Parcel-IDs unverändert
     - _Properties: 8_
     - _Requirements: 12.1, 12.2, 12.4, 12.6, 14.3_
 
-  - [~] 9.2 Property-Test für die Migration
+  - [x] 9.2 Property-Test für die Migration
     - **Property 8: Migration erhält Daten und ist idempotent**
     - Datei `tests/test_amazon_app_migration.py`
     - **Validates: Requirements 12.1, 12.2, 12.4, 12.5, 12.6, 14.3**
 
-  - [~] 9.3 Beispieltest für `async_migrate_entry`
+  - [x] 9.3 Beispieltest für `async_migrate_entry`
     - Legacy-Eintrag mit Zugangsdaten und mit nur `token`, bereits migrierter Eintrag, Minor-Version nach Migration
     - _Requirements: 12.1, 12.2, 12.6_
 
-- [ ] 10. Cookie-Erneuerung und Token-Refresh im Coordinator
-  - [~] 10.1 Lebenszyklus im `AppAuthAdapter` vervollständigen
+- [x] 10. Cookie-Erneuerung und Token-Refresh im Coordinator
+  - [x] 10.1 Lebenszyklus im `AppAuthAdapter` vervollständigen
     - Tausch bei fehlenden oder innerhalb einer Stunde ablaufenden Cookies, ein Tausch und ein zweiter Abruf bei Login-Seite, Refresh-Token-Rotation übernehmen, Persistenz nur bei Änderung (`dirty`), `RATE_LIMITED` stoppt den Zyklus, `RejectionTracker` für dauerhafte Zurückweisung, `PERMANENT_CODES` laut Phase 0
     - _Properties: 9, 10, 11_
     - _Requirements: 4.1, 4.3, 4.4, 4.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 16.3, 16.4_
 
-  - [~] 10.2 `coordinator.py`: Persistenz und Fehlerabbildung
+  - [x] 10.2 `coordinator.py`: Persistenz und Fehlerabbildung
     - `_persist_provider_session` schreibt bei gesetztem `provider.app_state` nach `entry.data["amazon_app"]`, sonst wie bisher `CONF_TOKEN`; `CONF_AMAZON_OTP` weiter entfernen
     - `ConfigEntryAuthFailed` nur bei dauerhafter Zurückweisung und ungültigen Web-/Browser-Cookies; sonst `UpdateFailed` mit unveränderten Daten und letzten Paketen
     - _Requirements: 4.4, 5.3, 5.4, 5.5, 5.6, 6.1, 6.2, 12.3, 15.4_
 
-  - [~] 10.3 Beispieltests für Adapter und Coordinator
+  - [x] 10.3 Beispieltests für Adapter und Coordinator
     - Tausch nur bei Bedarf, Rotation wird persistiert, 429 stoppt den Zyklus, Fehler eines Shops stoppt die anderen nicht, `TOKEN_REJECTED` bricht ab, transiente Fehler lösen keinen Reauth aus, Neustart ohne Passwort-Anmeldung
     - _Requirements: 4.3, 4.4, 5.3, 5.4, 5.5, 6.2, 13.3, 16.3_
 
-- [ ] 11. Update-Listener ändern
-  - [~] 11.1 `_async_update_listener` in `__init__.py`
+- [x] 11. Update-Listener ändern
+  - [x] 11.1 `_async_update_listener` in `__init__.py`
     - Nur bei Änderung von `entry.options` neu laden, nicht bei Änderung von `entry.data` (Cookie-Rotation löst keinen Reload aus)
     - _Requirements: 4.4_
 
-  - [~] 11.2 Beispieltest für den Update-Listener
+  - [x] 11.2 Beispieltest für den Update-Listener
     - Datenänderung lädt nicht neu, Optionsänderung lädt neu
     - _Requirements: 4.4_
 
-- [ ] 12. Diagnostics
-  - [~] 12.1 `diagnostics.py`: Abschnitt `amazon_app` und `login_history`
+- [x] 12. Diagnostics
+  - [x] 12.1 `diagnostics.py`: Abschnitt `amazon_app` und `login_history`
     - Ausschließlich Whitelist: Vorhandensein von Tokens, Zeitpunkte, Zähler, Cookie-Minimalablauf je Shop, letzter Zustand und Fehlergrund; höchstens 50 Verlaufseinträge ohne Werte aus `hass.data[DOMAIN]["amazon_trace"][entry_id]`
     - _Properties: 4, 5_
     - _Requirements: 8.3, 17.11, 17.12, 17.13_
 
-  - [~] 12.2 Property-Test für die Diagnose
+  - [x] 12.2 Property-Test für die Diagnose
     - **Property 5: Diagnose enthält keine Geheimnisse**
     - Datei `tests/test_amazon_app_diagnostics.py`
     - **Validates: Requirements 8.3, 17.11, 17.12**
 
-- [ ] 13. Deregistrierung bei `async_remove_entry`
-  - [~] 13.1 `async_remove_entry` in `__init__.py`
+- [x] 13. Deregistrierung bei `async_remove_entry`
+  - [x] 13.1 `async_remove_entry` in `__init__.py`
     - Nur bei `auth_method == "app"` mit Registrierung; eigene `ClientSession`, Gesamtzeitgrenze 10 Sekunden, bei Bedarf zuerst Token-Refresh, dann `/auth/deregister`; jeder Fehler nur auf DEBUG (`amazon_deregister`, Schritt 98), blockiert das Entfernen nicht
     - _Requirements: 3.3, 11.1, 11.2, 11.3_
 
-  - [~] 13.2 Beispieltests für das Entfernen
+  - [x] 13.2 Beispieltests für das Entfernen
     - Erfolg, Netzwerkfehler und 401 blockieren das Entfernen nicht; kein WARNING; Legacy- und Browser-Einträge lösen keine Deregistrierung aus
     - _Requirements: 11.1, 11.2, 11.3_
 
-- [ ] 14. Preservation-Tests für bestehendes Verhalten
-  - [~] 14.1 Amazon-Parsing und Legacy-Verhalten
+- [x] 14. Preservation-Tests für bestehendes Verhalten
+  - [x] 14.1 Amazon-Parsing und Legacy-Verhalten
     - `test_parse_orders_fixture_snapshot_is_unchanged`, `test_amazon_parser`, `test_amazon_client` und `test_preservation` laufen unverändert; Property-Test, dass `parse_orders` für alle gespeicherten Fixtures das bisherige Ergebnis liefert (hypothesis)
     - Browser-Cookie-Import ohne App-Login und ohne Registrierung; Legacy-Eintrag liest `token` weiter; Parcel-IDs `www.amazon.<tld>:<bestellnummer>`; kein `ssl=False` im Code der Integration
     - _Requirements: 8.5, 12.1, 14.1, 14.2, 14.3, 15.2_
 
-  - [~] 14.2 DHL-Preservation
+  - [x] 14.2 DHL-Preservation
     - Bestehende Tests `tests/test_dhl_parser.py`, `tests/test_dhl_auth.py` und Registry-Tests unverändert ausführen; ergänzend Property-Test, dass DHL-Parser und Registry für bestehende Fixtures identische Ergebnisse liefern
     - _Requirements: 14.2_
 
-- [ ] 15. Probe-Modus entfernen und Phase-0-Befunde einarbeiten
-  - [~] 15.1 `PROBE_MODE` und Probe-Schritte entfernen
+- [x] 15. Probe-Modus entfernen und Phase-0-Befunde einarbeiten
+  - [x] 15.1 `PROBE_MODE` und Probe-Schritte entfernen
     - Ereignisse 91, 92, 96, 97 samt Code entfernen (98 bleibt für Deregistrierung); nicht benötigte Cookie-Variante und Bestell-URL laut Phase-0-Befund entfernen; `EVENTS` und zugehörige Tests anpassen
     - _Requirements: 4.5, 17.1_
 
-  - [~] 15.2 `PERMANENT_CODES` laut Phase-0-Schritt 97 füllen
+  - [x] 15.2 `PERMANENT_CODES` laut Phase-0-Schritt 97 füllen
     - Fehlercodes für dauerhafte Zurückweisung eintragen, Tests zu Klassifikation und Zwei-Zyklen-Regel anpassen
     - _Properties: 9, 10_
     - _Requirements: 5.5, 6.1_
 
-- [ ] 16. README-Abschnitt und Ereigniskatalog
-  - [~] 16.1 Abschnitt „Inoffizielle Amazon-Schnittstelle und Geräteregistrierung“
+- [x] 16. README-Abschnitt und Ereigniskatalog
+  - [x] 16.1 Abschnitt „Inoffizielle Amazon-Schnittstelle und Geräteregistrierung“
     - Offenlegen: inoffizielle, nicht dokumentierte Schnittstelle mit Auftreten als Gerät der Alexa-App; Registrierung als App-Gerät „Paket-Zentrale“; möglicher Verstoß gegen die Nutzungsbedingungen mit möglichen Kontoeinschränkungen; Entfernen des Geräts im Amazon-Konto; Browser-Cookie-Import als Alternative ohne Geräteregistrierung
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
 
-  - [~] 16.2 Ereigniskatalog in der README
+  - [x] 16.2 Ereigniskatalog in der README
     - Tabelle mit Ereignisname, Schritt-Nummer, Bedeutung sowie je einem maskierten Beispiel für eine DEBUG- und eine WARNING-Zeile (Beispiele aus dem Design); Logger-Konfiguration
     - _Requirements: 17.14, 17.17_
 
-  - [~] 16.3 Smoke-Tests für die README
+  - [x] 16.3 Smoke-Tests für die README
     - README enthält den Abschnitt aus 16.1 mit den vier Pflichtangaben aus Anforderung 18 und jeden Ereignisnamen aus `EVENTS`; Logger-Name stimmt mit der README überein
     - _Requirements: 17.14, 17.17, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
 
-- [~] 17. Checkpoint - Alle Tests grün
+- [x] 17. Checkpoint - Alle Tests grün
   - `pytest tests` vollständig ausführen; alle Tests (Property-, Beispiel-, Preservation- und Smoke-Tests) müssen bestehen
   - Bei Fehlschlägen oder Fragen den Nutzer einbeziehen
 
 - [ ] 18. Release
-  - [~] 18.1 Version und CHANGELOG
+  - [x] 18.1 Version und CHANGELOG
     - Version in `manifest.json` erhöhen, `CHANGELOG.md` mit den Änderungen ergänzen (App-Login, Migration, Deregistrierung, Diagnose, Hinweis zur inoffiziellen Schnittstelle)
     - _Requirements: 18.1_
 
-  - [~] 18.2 Release-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
+  - [-] 18.2 Release-Tag setzen (nur nach ausdrücklicher Bestätigung des Nutzers)
     - Letzter Schritt. Vor Tag und Push die Bestätigung des Nutzers einholen; ohne Bestätigung nichts taggen oder pushen
     - _Requirements: 18.1_
 

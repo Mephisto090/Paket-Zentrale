@@ -69,6 +69,7 @@ class AppAuthAdapter:
         self._current_store: str | None = None
         self._exchanged: set[str] = set()
         self._rejected_this_cycle = False
+        self._rate_limited = False
         self._tracker = RejectionTracker()
         self._baseline: dict[str, Any] = deepcopy(state.to_dict())
         self._now = time.time
@@ -98,6 +99,36 @@ class AppAuthAdapter:
         """Start a poll cycle: reset the per-shop exchange counters."""
         self._exchanged.clear()
         self._rejected_this_cycle = False
+        self._rate_limited = False
+
+    async def async_refresh_access_token(self, http: ClientSession, store: str) -> None:
+        """Renew the access token of the registration responsible for ``store``.
+
+        A rotated refresh token is adopted in the state (requirement 5.6) and
+        makes it ``dirty``. Failures follow the same rules as the cookie
+        exchange: 429 stops the cycle, repeated 400/401/403 are permanent.
+        """
+        store = _store_key(store)
+        self._raise_if_rate_limited(90)
+        home, registration = self._registration_for(store)
+        client = AppAuthClient(http, home, self.trace)
+        try:
+            updated = await client.refresh_access_token(registration)
+        except AppAuthFailure as err:
+            self._note_rate_limit(err)
+            self._record_failure(err, context="refresh")
+            raise
+        self._record_success()
+        self._state.registrations[home] = updated
+
+    def _raise_if_rate_limited(self, step: int) -> None:
+        if self._rate_limited:
+            self.auth_stage = "rate_limited"
+            raise AppAuthFailure(Reason.RATE_LIMITED, step=step, http_status=429)
+
+    def _note_rate_limit(self, err: AppAuthFailure) -> None:
+        if err.reason is Reason.RATE_LIMITED:
+            self._rate_limited = True
 
     async def async_ensure_session(
         self, http: ClientSession, store: str, otp: str | None = None
@@ -105,6 +136,8 @@ class AppAuthAdapter:
         """Return the shop session; exchange cookies at most once per shop and cycle."""
         store = _store_key(store)
         self._current_store = store
+        # After a 429 no further request goes out in this cycle (requirement 16.3).
+        self._raise_if_rate_limited(90)
         session = self._session_for(store)
         if session.cookies and not self._expiring(store):
             self.auth_stage = "session_reused"
@@ -130,6 +163,7 @@ class AppAuthAdapter:
             shop = await client.exchange_cookies(registration, store)
         except AppAuthFailure as err:
             self.auth_stage = "exchange_failed"
+            self._note_rate_limit(err)
             self._record_failure(err)
             raise
         self._record_success()
@@ -257,11 +291,11 @@ class AppAuthAdapter:
             )
         self._state.shops[store] = replace(shop, cookies=tuple(records))
 
-    def _record_failure(self, err: AppAuthFailure) -> None:
+    def _record_failure(self, err: AppAuthFailure, context: str = "exchange") -> None:
         """Two-cycle rule: rejections on two consecutive cycles are permanent."""
         if err.reason is Reason.TOKEN_REJECTED:
             return
-        if not is_rejection("exchange", err.http_status):
+        if not is_rejection(context, err.http_status):
             return
         if self._rejected_this_cycle:
             return

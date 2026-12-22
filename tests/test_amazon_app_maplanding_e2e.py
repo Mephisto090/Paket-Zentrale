@@ -1,4 +1,4 @@
-"""Ende-zu-Ende-Test: Login → OTP → Redirect auf /ap/maplanding (HTTP 404) → Registrierung → Probe → Eintrag.
+"""Ende-zu-Ende-Test: Login → OTP → Redirect auf /ap/maplanding (HTTP 404) → Registrierung → Cookie-Tausch → Eintrag.
 
 Task 3.6, vierte Nachbesserung (0.2.0-alpha.5).
 
@@ -223,15 +223,18 @@ def _run_flow(monkeypatch, handler):
 
     async def run():
         await flow.async_step_user({"account_name": "Test", "provider": "amazon"})
-        return await flow.async_step_credentials(
+        form = await flow.async_step_credentials(
             {CONF_USERNAME: EMAIL, CONF_PASSWORD: PASSWORD, CONF_AMAZON_TOTP_SECRET: TOTP_SECRET}
         )
+        if form["type"] is FlowResultType.FORM and form["step_id"] == "amazon_registered":
+            return await flow.async_step_amazon_registered({})
+        return form
 
     return asyncio.run(run()), sessions
 
 
 @pytest.mark.parametrize("history_only", [False, True])
-def test_login_otp_maplanding_404_registers_probes_and_creates_entry(
+def test_login_otp_maplanding_404_registers_exchanges_and_creates_entry(
     monkeypatch, caplog, history_only
 ):
     """Code in der finalen URL (404) bzw. nur in der Weiterleitungskette: Eintrag wird angelegt."""
@@ -269,15 +272,15 @@ def test_login_otp_maplanding_404_registers_probes_and_creates_entry(
     assert body["registration_data"]["device_serial"] == bytes.fromhex(client_id_hex).decode().split("#")[0]
     assert body["registration_data"]["device_name"].startswith("Paket-Zentrale")
 
-    # Probe: Cookie-Tausch und Bestellseite wurden angefragt, keine Deregistrierung.
+    # Cookie-Tausch und Bestellseite wurden angefragt, keine Deregistrierung.
     assert any("exchangetoken" in r[1] or r[1].endswith("/auth/token") for r in requests)
     assert any("order-history" in r[1] for r in requests)
     assert not any(r[1].endswith("/auth/deregister") for r in requests)
 
-    # Logging: Code und Zugangsdaten tauchen nie auf; Probe-/Eintragsereignisse sind da.
+    # Logging: Code und Zugangsdaten tauchen nie auf; Tausch-/Eintragsereignisse sind da.
     text = "\n".join(r.getMessage() for r in caplog.records if r.name == LOGGER.name)
     assert "event=amazon_login_authcode" in text and "authcode=present" in text
-    assert "event=amazon_probe_result" in text and "event=amazon_entry_created" in text
+    assert "event=amazon_cookie_exchange" in text and "event=amazon_entry_created" in text
     for secret in (AUTH_CODE, PASSWORD, EMAIL, ARB, start_frc, verifier):
         assert secret not in text
 

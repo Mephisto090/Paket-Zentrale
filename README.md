@@ -43,17 +43,67 @@ Amazon is implemented as a guarded private-web-session connector for configured 
 
 Amazon OTP/2SV and Captcha pages are detected. Captchas are never bypassed. An expired or challenged session requires reauthentication or importing a fresh session. Amazon's private HTML endpoints are not a stable public API and may change or restrict automated access. Use is subject to Amazon's terms and account security checks. No Amazon app keys or undocumented API credentials are included.
 
-#### Diagnostic pre-release (0.2.0-alpha.1)
+#### Unofficial Amazon interface and device registration
 
-This is a Phase 0 diagnostic pre-release of the experimental Amazon app login, not a standard release. To take part in the live test, enable debug logging in `configuration.yaml`:
+The experimental Amazon app login uses an **unofficial interface that Amazon does not document**. Paket-Zentrale presents itself to Amazon as a device of the Alexa app. This interface may change or stop working at any time without notice.
+
+- **Sign-in:** The sign-in runs globally through `www.amazon.com`, even if you use another store such as amazon.de. The same account credentials apply. If the account uses two-step verification, the one-time code is requested in the setup flow.
+- **Device registration:** During setup, Paket-Zentrale registers itself in your Amazon account as an app device named "Paket-Zentrale". The name is shown in the account only as far as Amazon allows it. Afterwards, the integration refreshes its session with the stored registration data instead of asking for your password again.
+- **Terms of use:** Using this interface may violate Amazon's terms of use and may lead to restrictions on your Amazon account. No legal assessment has been made. Use it at your own risk.
+- **Removing the device:** You can revoke the registration at any time in your Amazon account under Account → Devices (look for the device "Paket-Zentrale"). When you remove the Amazon entry from Paket-Zentrale, the integration tries to deregister the device. Amazon may refuse this, so check the device list afterwards and remove the device manually if it is still listed.
+- **Alternative without device registration:** The browser cookie import (a session as JSON containing cookies, see above) does not register a device in your Amazon account. Use it if you do not want to accept the risks described here. The session has to be renewed regularly.
+
+Passwords, one-time codes, tokens, and cookies are never written to the log. Log lines are masked.
+
+#### Logging and event catalog
+
+The Amazon provider logs through the standard logger `custom_components.paket_zentrale.providers.amazon`. By default, only failures appear (one WARNING per failed step). To see every step, enable debug logging in `configuration.yaml`:
 
 ```yaml
 logger:
+  default: warning
   logs:
     custom_components.paket_zentrale.providers.amazon: debug
 ```
 
-The log lines are masked (no passwords, tokens, cookies, OTPs). Please share the lines with the correlation ID and `trail=` after the attempt.
+Every line starts with `amazon` and contains `event=`, `step=`, `cid=` (correlation ID of one attempt) and `status=` (`ok`, `fail` or `info`). A step that runs without error writes one DEBUG line. A failed step writes the DEBUG line with `status=fail` and exactly one WARNING with `reason=`, `error_key=` and `trail=` (the sequence of steps so far, for example `10:ok,20:ok,31:fail`). Lines are masked: no passwords, one-time codes, tokens, cookies, e-mail addresses or digit runs of three or more digits. URLs appear only as host, path and query keys.
+
+Common optional fields of every event: `reason`, `error_key`, `exc` (exception type only), `summary` (structure of an unexpected page, without values). Events with an HTTP request additionally carry `method`, `host`, `path`, `query_keys`, `http`, `class`, `dur`, `size`, `ctype`, `redirects`, `set_cookies`, `json_keys`. The sign-in form events (20, 30, 31, 40, 42, 43, 44, 46) also carry `form_path`, `form_query_keys`, `form_fields` and `req_fields` (names only).
+
+| Event | Step | Meaning | Event-specific fields |
+|-------|------|---------|-----------------------|
+| `amazon_login_start` | 10 | Login attempt starts | `profile`, `stores`, `has_totp`, `flow` |
+| `amazon_login_signin_page` | 20 | Sign-in page with app parameters loaded | `page`, `forms`, `req_headers`, `start_cookies`, `language`, `assoc_handle`, `query_values`, `code_challenge_len`, `client_id_len` |
+| `amazon_login_email_submit` | 30 | E-mail sent | `page` |
+| `amazon_login_password_submit` | 31 | Password sent | `page` |
+| `amazon_login_device_select` | 40 | Verification method selected | `kind` |
+| `amazon_login_otp_detect` | 41 | One-time code request detected | `otp_kind`, `method`, `delivery` |
+| `amazon_login_otp_submit` | 42 | One-time code sent | `attempt`, `window`, `page` |
+| `amazon_login_cvf_start` | 43 | Additional verification (CVF) started | `page` |
+| `amazon_login_cvf_code` | 44 | CVF code sent | `page` |
+| `amazon_login_approval_required` | 45 | Amazon asks to approve the sign-in in the app or by e-mail | `page`, `after_step`, `markers` |
+| `amazon_login_approval_retry` | 46 | Continuation after the approval | `page`, `outcome` |
+| `amazon_login_authcode` | 50 | Authorization code read from the redirect | `authcode`, `source` |
+| `amazon_register` | 60 | Device registration | `cookies_in_response`, `token_keys` |
+| `amazon_token_received` | 70 | Tokens received | `has_refresh`, `has_access`, `expires_class` |
+| `amazon_token_refresh` | 80 | Access token refreshed | `rotated_refresh` |
+| `amazon_cookie_exchange` | 90 | Token exchanged for shop cookies (one line per shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
+| `amazon_entry_created` | 94 | Config entry created | `stores` |
+| `amazon_orders_fetch` | 95 | Order history fetched (one line per shop) | `store`, `auth_state`, `parcels` |
+| `amazon_deregister` | 98 | Device deregistered | `purpose` |
+| `amazon_error_shown` | 99 | Error shown in the setup flow | `from_step`, `http`, `class` |
+
+Example DEBUG line (step 31, masked):
+
+```
+amazon event=amazon_login_password_submit step=31 cid=kbqtfmrx status=ok method=POST host=www.amazon.de path=/ap/signin query_keys=- http=OK class=2xx dur=0.6s size=3.1e4B ctype=text/html redirects=/ap/mfa set_cookies=session-id,ubid-acbde json_keys=- page=mfa
+```
+
+Example WARNING line (approval requested after the password):
+
+```
+amazon event=amazon_login_approval_required step=45 cid=kbqtfmrx status=fail reason=approval_alert error_key=amazon_approval_required after_step=31 page=approval_alert markers=both trail=10:ok,20:ok,30:ok,31:ok,45:fail
+```
 
 > Deutscher Text weiter unten. / German text below.
 
@@ -92,14 +142,64 @@ Amazon ist als vorsichtiger Connector für private Web-Sitzungen der konfigurier
 
 Amazon-OTP/2SV und Captchas werden erkannt. Captchas werden niemals umgangen. Bei einer abgelaufenen oder angeforderten Sitzung ist eine erneute Anmeldung oder der Import einer neuen Sitzung erforderlich. Amazon-interne HTML-Endpunkte sind keine stabile öffentliche API und können sich ändern oder automatisierten Zugriff einschränken. Die Nutzung unterliegt den Amazon-Nutzungsbedingungen und den Sicherheitsprüfungen des Kontos. Es werden keine Amazon-App-Schlüssel oder undokumentierten API-Zugangsdaten mitgeliefert.
 
-#### Diagnose-Vorabversion (0.2.0-alpha.1)
+#### Inoffizielle Amazon-Schnittstelle und Geräteregistrierung
 
-Dies ist ein Phase-0-Diagnose-Release des experimentellen Amazon-App-Logins und kein Standard-Release. Für den Live-Versuch das Debug-Logging in der `configuration.yaml` aktivieren:
+Der experimentelle Amazon-App-Login verwendet eine **inoffizielle, von Amazon nicht dokumentierte Schnittstelle**. Paket-Zentrale gibt sich dabei gegenüber Amazon als Gerät der Alexa-App aus. Die Schnittstelle kann sich jederzeit ohne Vorankündigung ändern oder wegfallen.
+
+- **Anmeldung:** Die Anmeldung läuft global über `www.amazon.com`, auch wenn du einen anderen Shop wie amazon.de nutzt. Es gelten dieselben Kontodaten. Bei aktivierter Bestätigung in zwei Schritten wird der Einmalcode im Einrichtungsdialog abgefragt.
+- **Geräteregistrierung:** Bei der Einrichtung registriert sich Paket-Zentrale in deinem Amazon-Konto als App-Gerät mit dem Namen „Paket-Zentrale“. Der Name wird im Konto nur angezeigt, soweit Amazon dies zulässt. Danach erneuert die Integration ihre Sitzung mit den gespeicherten Registrierungsdaten, ohne erneut nach dem Passwort zu fragen.
+- **Nutzungsbedingungen:** Die Nutzung kann gegen die Nutzungsbedingungen von Amazon verstoßen und zu Einschränkungen deines Amazon-Kontos führen. Eine rechtliche Bewertung liegt nicht vor. Die Nutzung erfolgt auf eigenes Risiko.
+- **Gerät entfernen:** Du kannst die Registrierung jederzeit in deinem Amazon-Konto unter Konto → Geräte widerrufen (Gerät „Paket-Zentrale“). Wenn du den Amazon-Eintrag aus Paket-Zentrale entfernst, versucht die Integration, das Gerät zu deregistrieren. Amazon kann das ablehnen. Prüfe danach die Geräteliste und entferne das Gerät bei Bedarf manuell.
+- **Alternative ohne Geräteregistrierung:** Der Browser-Cookie-Import (Sitzung als JSON mit Cookies, siehe oben) registriert kein Gerät in deinem Amazon-Konto. Nutze ihn, wenn du die hier beschriebenen Risiken nicht eingehen möchtest. Die Sitzung muss regelmäßig erneuert werden.
+
+Passwörter, Einmalcodes, Tokens und Cookies werden nie ins Log geschrieben. Logzeilen sind maskiert.
+
+#### Logging und Ereigniskatalog
+
+Der Amazon-Provider schreibt über den Standard-Logger `custom_components.paket_zentrale.providers.amazon`. Standardmäßig erscheinen nur Fehler (ein WARNING je fehlgeschlagenem Schritt). Um jeden Schritt zu sehen, das Debug-Logging in der `configuration.yaml` aktivieren:
 
 ```yaml
 logger:
+  default: warning
   logs:
     custom_components.paket_zentrale.providers.amazon: debug
 ```
 
-Die Logzeilen sind maskiert (keine Passwörter, Tokens, Cookies oder OTPs). Nach dem Versuch bitte die Zeilen mit der Korrelations-ID und `trail=` bereitstellen.
+Jede Zeile beginnt mit `amazon` und enthält `event=`, `step=`, `cid=` (Korrelations-ID eines Versuchs) und `status=` (`ok`, `fail` oder `info`). Ein fehlerfreier Schritt schreibt eine DEBUG-Zeile. Ein fehlgeschlagener Schritt schreibt die DEBUG-Zeile mit `status=fail` und genau ein WARNING mit `reason=`, `error_key=` und `trail=` (bisherige Schrittfolge, zum Beispiel `10:ok,20:ok,31:fail`). Die Zeilen sind maskiert: keine Passwörter, Einmalcodes, Tokens, Cookies, E-Mail-Adressen oder Ziffernfolgen ab drei Ziffern. URLs erscheinen nur als Host, Pfad und Query-Schlüssel.
+
+Gemeinsame optionale Felder aller Ereignisse: `reason`, `error_key`, `exc` (nur Ausnahmetyp), `summary` (Struktur einer unerwarteten Seite, ohne Werte). Ereignisse mit HTTP-Anfrage tragen zusätzlich `method`, `host`, `path`, `query_keys`, `http`, `class`, `dur`, `size`, `ctype`, `redirects`, `set_cookies`, `json_keys`. Die Ereignisse der Anmeldeformulare (20, 30, 31, 40, 42, 43, 44, 46) tragen außerdem `form_path`, `form_query_keys`, `form_fields` und `req_fields` (nur Namen).
+
+| Ereignis | Schritt | Bedeutung | Ereignisspezifische Felder |
+|----------|---------|-----------|----------------------------|
+| `amazon_login_start` | 10 | Anmeldeversuch beginnt | `profile`, `stores`, `has_totp`, `flow` |
+| `amazon_login_signin_page` | 20 | Anmeldeseite mit App-Parametern geladen | `page`, `forms`, `req_headers`, `start_cookies`, `language`, `assoc_handle`, `query_values`, `code_challenge_len`, `client_id_len` |
+| `amazon_login_email_submit` | 30 | E-Mail gesendet | `page` |
+| `amazon_login_password_submit` | 31 | Passwort gesendet | `page` |
+| `amazon_login_device_select` | 40 | Bestätigungsmethode gewählt | `kind` |
+| `amazon_login_otp_detect` | 41 | Einmalcode-Abfrage erkannt | `otp_kind`, `method`, `delivery` |
+| `amazon_login_otp_submit` | 42 | Einmalcode gesendet | `attempt`, `window`, `page` |
+| `amazon_login_cvf_start` | 43 | Zusätzliche Verifizierung (CVF) gestartet | `page` |
+| `amazon_login_cvf_code` | 44 | CVF-Code gesendet | `page` |
+| `amazon_login_approval_required` | 45 | Amazon verlangt die Freigabe der Anmeldung in der App oder per E-Mail | `page`, `after_step`, `markers` |
+| `amazon_login_approval_retry` | 46 | Fortsetzung nach der Freigabe | `page`, `outcome` |
+| `amazon_login_authcode` | 50 | Autorisierungscode aus der Weiterleitung gelesen | `authcode`, `source` |
+| `amazon_register` | 60 | Geräteregistrierung | `cookies_in_response`, `token_keys` |
+| `amazon_token_received` | 70 | Tokens erhalten | `has_refresh`, `has_access`, `expires_class` |
+| `amazon_token_refresh` | 80 | Zugriffstoken erneuert | `rotated_refresh` |
+| `amazon_cookie_exchange` | 90 | Token gegen Shop-Cookies getauscht (eine Zeile je Shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
+| `amazon_entry_created` | 94 | Config-Eintrag angelegt | `stores` |
+| `amazon_orders_fetch` | 95 | Bestellverlauf abgerufen (eine Zeile je Shop) | `store`, `auth_state`, `parcels` |
+| `amazon_deregister` | 98 | Gerät deregistriert | `purpose` |
+| `amazon_error_shown` | 99 | Fehler im Einrichtungsdialog angezeigt | `from_step`, `http`, `class` |
+
+Beispiel einer DEBUG-Zeile (Schritt 31, maskiert):
+
+```
+amazon event=amazon_login_password_submit step=31 cid=kbqtfmrx status=ok method=POST host=www.amazon.de path=/ap/signin query_keys=- http=OK class=2xx dur=0.6s size=3.1e4B ctype=text/html redirects=/ap/mfa set_cookies=session-id,ubid-acbde json_keys=- page=mfa
+```
+
+Beispiel einer WARNING-Zeile (Freigabe nach dem Passwort verlangt):
+
+```
+amazon event=amazon_login_approval_required step=45 cid=kbqtfmrx status=fail reason=approval_alert error_key=amazon_approval_required after_step=31 page=approval_alert markers=both trail=10:ok,20:ok,30:ok,31:ok,45:fail
+```

@@ -66,6 +66,7 @@ def test_at_most_one_exchange_per_shop_and_cycle(cycles):
         for cycle in cycles:
             adapter.begin_cycle()
             exchanged: set[str] = set()
+            limited = False  # 429 seen: no further request in this cycle (16.3)
             for shop, code, login_page in cycle:
                 status["value"] = code
                 before = len(http.posts())
@@ -76,6 +77,15 @@ def test_at_most_one_exchange_per_shop_and_cycle(cycles):
                     error = err
                 new_posts = len(http.posts()) - before
 
+                if limited:
+                    assert new_posts == 0
+                    assert error is not None and error.reason is Reason.RATE_LIMITED
+                    continue
+                if error is not None and error.reason is Reason.RATE_LIMITED:
+                    limited = True
+                    exchanged.add(shop)
+                    valid[shop] = False
+                    continue
                 if valid[shop]:
                     assert new_posts == 0 and error is None
                 elif shop in exchanged:

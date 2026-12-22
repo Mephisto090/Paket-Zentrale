@@ -48,9 +48,12 @@ ERROR_KEYS: dict[Reason, str] = {
     Reason.UNKNOWN_ERROR: "amazon_unknown_error",
 }
 
-# Error codes that prove a permanent rejection of the refresh token. Empty until
-# Phase 0 (step 97, invalid token) shows the real response (OP-10).
-PERMANENT_CODES: frozenset[str] = frozenset()
+# Error codes that prove a permanent rejection of the refresh token. Live
+# (Phase 0, step 97): POST exchangetoken/cookies with an invalid token answers
+# HTTP 400 with error code "InvalidToken" (as returned by ``_error_code`` in
+# app_auth, matched exactly and case-sensitively). Only effective for the
+# refresh/exchange contexts with HTTP 400/401/403 (see ``classify_response``).
+PERMANENT_CODES: frozenset[str] = frozenset({"InvalidToken"})
 
 _REJECTION_STATUSES = frozenset({400, 401, 403})
 _TOKEN_CONTEXTS = frozenset({"refresh", "exchange"})
