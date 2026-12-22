@@ -10,6 +10,7 @@ Fixtures sind anonymisiert, es werden keine echten Zugangsdaten verwendet.
 from __future__ import annotations
 
 import asyncio
+import re
 from urllib.parse import urlsplit
 
 import pytest
@@ -357,6 +358,38 @@ def test_unknown_page_summary_and_log_contain_no_secrets(caplog):
     for secret in secrets:
         assert secret not in summary
         assert secret not in logtext
+
+
+def test_unknown_page_summary_includes_masked_messages_and_structure():
+    from custom_components.paket_zentrale.providers.amazon.auth import (
+        _summarize_unknown_page,
+    )
+
+    html = (
+        "<html><head><title>Amazon Anmelden</title>"
+        '<meta http-equiv="refresh" content="5; url=/ap/next/123456?secret=ABC">'
+        "<script>var s='GEHEIMESSCRIPT987'; window.location = '/ap/cvf/request?a=SECRETQ';</script>"
+        "<style>.x{content:'STYLESECRET'}</style></head><body>"
+        "<noscript>Bitte JS aktivieren</noscript>"
+        '<h1>Sicherheitspruefung</h1>'
+        '<div id="auth-error-message-box" class="a-box a-alert a-alert-error">'
+        '<div class="a-box-inner a-alert-container"><h4 class="a-alert-heading">Problem</h4>'
+        '<div class="a-alert-content"><ul><li><span class="a-list-item">'
+        "Der Code 123456 ist\n   ungültig für mail.user@example.invalid"
+        "</span></li></ul></div></div></div>"
+        '<div id="auth-warning-message-box"></div>'
+        "</body></html>"
+    )
+    summary = _summarize_unknown_page(html, "https://www.amazon.de/ap/signin?x=1", 200)
+    assert "Der Code # ist ungültig für [redacted-email]" in summary
+    assert "Sicherheitspruefung" in summary and "Problem" in summary
+    assert "auth-error-message-box" in summary and "auth-warning-message-box" in summary
+    assert "noscript=True" in summary and "scripts=1" in summary
+    assert "redirects=['/ap/next/#', '/ap/cvf/request']" in summary
+    for leaked in ("GEHEIMESSCRIPT", "STYLESECRET", "SECRETQ", "secret=ABC", "mail.user", "123456"):
+        assert leaked not in summary
+    msgs = summary.split("messages=", 1)[1].split(" auth_ids=", 1)[0]
+    assert not re.search(r"\d{3,}", msgs)
 
 
 # ------------------------------------------------- Browser-Semantik: leere Action

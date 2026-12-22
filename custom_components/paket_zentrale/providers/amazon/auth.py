@@ -201,13 +201,181 @@ def _summary_token(value: str, limit: int = 40) -> str:
     return value[:limit]
 
 
+_MESSAGE_MARKERS = (
+    "auth-error-message-box",
+    "auth-warning-message-box",
+    "auth-info-message-box",
+    "a-alert-heading",
+    "a-alert-content",
+)
+_VOID_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
+    "meta", "param", "source", "track", "wbr",
+}
+_MAX_MESSAGES = 6
+_MAX_MESSAGE_LEN = 120
+_MAX_AUTH_IDS = 20
+_MAX_REDIRECTS = 3
+
+
+def _mask_message(text: str) -> str:
+    """Normalize whitespace, mask e-mails and 3+ digit runs, shorten."""
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "[redacted-email]", text)
+    text = re.sub(r"\S+@\S+", "[redacted-email]", text)
+    text = re.sub(r"\d{3,}", "#", text)
+    return text[:_MAX_MESSAGE_LEN]
+
+
+def _mask_path(value: str) -> str:
+    """Return only the path of a URL, with long digit runs masked."""
+    path = urlsplit(value.strip()).path
+    return re.sub(r"\d{3,}", "#", path)[:80]
+
+
+class _PageInfoParser(HTMLParser):
+    """Collect message texts, auth-* ids, script counts and redirect paths."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+        self.heading: str | None = None
+        self.auth_ids: list[str] = []
+        self.noscript = False
+        self.script_count = 0
+        self.redirects: list[str] = []
+        self._stack: list[tuple[str, dict | None, bool]] = []
+        self._in_script = False
+        self._script_parts: list[str] = []
+        self._in_title = False
+
+    def _capturing(self) -> list[dict]:
+        return [cap for _tag, cap, _alert in self._stack if cap is not None]
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        values = {key: (val or "") for key, val in attrs}
+        elem_id = values.get("id", "")
+        if elem_id.startswith("auth-") and elem_id not in self.auth_ids:
+            if len(self.auth_ids) < _MAX_AUTH_IDS:
+                self.auth_ids.append(_summary_token(elem_id))
+        if tag == "noscript":
+            self.noscript = True
+        if tag == "meta" and values.get("http-equiv", "").casefold() == "refresh":
+            match = re.search(r"url\s*=\s*['\"]?([^'\";]+)", values.get("content", ""), re.I)
+            if match:
+                self._add_redirect(match.group(1))
+        if tag == "script":
+            self.script_count += 1
+            self._in_script = True
+            self._script_parts = []
+        if tag == "style":
+            self._in_script = True
+            self._script_parts = []
+        if tag == "title":
+            self._in_title = True
+        if tag in _VOID_TAGS:
+            return
+        label = f"{elem_id} {values.get('class', '')}".casefold()
+        capture = None
+        in_alert = any(is_alert for _t, _c, is_alert in self._stack)
+        if (
+            any(marker in label for marker in _MESSAGE_MARKERS)
+            or (in_alert and "a-list-item" in label)
+            or (tag in {"h1", "h2"} and self.heading is None)
+        ):
+            capture = {"parts": [], "heading": tag in {"h1", "h2"} and not any(
+                marker in label for marker in _MESSAGE_MARKERS
+            )}
+        self._stack.append((tag, capture, "a-alert" in label))
+
+    def _add_redirect(self, target: str) -> None:
+        path = _mask_path(target)
+        if path and path not in self.redirects and len(self.redirects) < _MAX_REDIRECTS:
+            self.redirects.append(path)
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self._script_parts.append(data)
+            return
+        if self._in_title:
+            return
+        for cap in self._capturing():
+            cap["parts"].append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style"} and self._in_script:
+            self._in_script = False
+            if tag == "script":
+                script = "".join(self._script_parts)
+                for match in re.finditer(
+                    r"window\.location(?:\.href)?\s*=\s*['\"]([^'\"]+)['\"]", script
+                ):
+                    self._add_redirect(match.group(1))
+            self._script_parts = []
+            return
+        if tag == "title":
+            self._in_title = False
+        if tag in _VOID_TAGS:
+            return
+        for index in range(len(self._stack) - 1, -1, -1):
+            if self._stack[index][0] == tag:
+                popped = self._stack[index:]
+                del self._stack[index:]
+                for _tag, cap, _alert in popped:
+                    if cap is not None:
+                        self._finish(cap)
+                break
+
+    def _finish(self, cap: dict) -> None:
+        text = _mask_message("".join(cap["parts"]))
+        if not text:
+            return
+        if cap["heading"]:
+            if self.heading is None:
+                self.heading = text
+            return
+        if text not in self.messages:
+            self.messages.append(text)
+
+    def close(self) -> None:
+        super().close()
+        for _tag, cap, _alert in reversed(self._stack):
+            if cap is not None:
+                self._finish(cap)
+        self._stack.clear()
+
+
+def _page_info(html: str) -> dict[str, object]:
+    parser = _PageInfoParser()
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:  # noqa: BLE001 - diagnostics must never break the login flow
+        pass
+    messages = list(parser.messages)
+    if parser.heading and parser.heading not in messages:
+        messages.append(parser.heading)
+    return {
+        "messages": messages[:_MAX_MESSAGES],
+        "auth_ids": parser.auth_ids[:_MAX_AUTH_IDS],
+        "noscript": parser.noscript,
+        "scripts": parser.script_count,
+        "redirects": parser.redirects[:_MAX_REDIRECTS],
+    }
+
+
 def _summarize_unknown_page(html: str, url: str, status: int | None) -> str:
     """Return a structural, masked description of an unrecognized page.
 
     Contains only: host + path of the URL, HTTP status, shortened <title>,
     form ids/names with action paths, input names and types (no values),
-    known marker hits and the HTML length. Never query, fragment, cookies,
-    input values or HTML excerpts.
+    known marker hits, the HTML length, masked Amazon message-box texts
+    (digits >= 3 and e-mails masked, no script/style content), auth-* ids,
+    noscript/script counts and redirect target paths. Never query, fragment,
+    cookies, input values or HTML excerpts.
     """
     parts = urlsplit(url)
     location = f"{parts.hostname or ''}{parts.path}"
@@ -231,9 +399,13 @@ def _summarize_unknown_page(html: str, url: str, status: int | None) -> str:
         )
     lowered = html.casefold()
     markers = [marker for marker in _SUMMARY_MARKERS if marker in lowered]
+    info = _page_info(html)
     return (
         f"url={location} status={status} title={title!r} "
-        f"forms={forms} markers={markers} html_length={len(html)}"
+        f"forms={forms} markers={markers} html_length={len(html)} "
+        f"messages={info['messages']} auth_ids={info['auth_ids']} "
+        f"noscript={info['noscript']} scripts={info['scripts']} "
+        f"redirects={info['redirects']}"
     )
 
 

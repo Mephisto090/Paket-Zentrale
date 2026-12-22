@@ -162,7 +162,7 @@
     - **ERWARTETES ERGEBNIS**: Tests BESTEHEN (bestätigt: keine Regressionen)
     - Prüfen, dass alle Tests nach dem Fix weiterhin bestehen
 
-- [~] 4. Checkpoint - Sicherstellen, dass alle Tests bestehen
+- [-] 4. Checkpoint - Sicherstellen, dass alle Tests bestehen
   - Alle Tests ausführen (`pytest tests`), bei Fragen den Nutzer einbeziehen
   - Ergebnis der DHL-Hypothesenprüfung (Task 3.7) und Status der bedingten Fixes 3.8 bis 3.10 zusammenfassen
   - `CHANGELOG.md` um die Änderungen ergänzen

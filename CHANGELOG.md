@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.52] - 2026-12-22
+
+### Added
+
+- Amazon: The unknown-page log summary now includes the texts of Amazon message boxes and the first heading (digit sequences of 3 or more and e-mail addresses masked), IDs of `auth-` elements, `noscript` presence, script count, and redirect target paths without query.
+
 ## [0.1.51] - 2026-12-22
 
 ### Fixed
