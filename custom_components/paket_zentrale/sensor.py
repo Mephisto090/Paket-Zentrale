@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .const import (
     ACTIVE_STATUSES,
@@ -50,6 +52,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         _ActiveShipmentsSensor(coordinator, entry),
         _ActiveCountSensor(coordinator, entry),
+        _NextDeliverySensor(coordinator, entry),
         _ReturnShipmentsSensor(coordinator, entry),
         _ArchivedShipmentsSensor(coordinator, entry),
         _StatusSummarySensor(coordinator, entry),
@@ -153,7 +156,6 @@ class _ActiveShipmentsSensor(_Base):
 class _ActiveCountSensor(_Base):
     _attr_translation_key = "active_shipments_count"
     _attr_icon = "mdi:package-variant"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def unique_id(self) -> str:
@@ -162,6 +164,51 @@ class _ActiveCountSensor(_Base):
     @property
     def native_value(self) -> int:
         return len(self.coordinator.registry.active())
+
+
+class _NextDeliverySensor(_Base):
+    """Earliest expected delivery among all active shipments."""
+
+    _attr_translation_key = "next_delivery"
+    _attr_icon = "mdi:truck-delivery-outline"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._entry.entry_id}_next_delivery"
+
+    def _next(self) -> tuple[datetime, dict] | None:
+        start_of_today = dt_util.start_of_local_day()
+        candidates: list[tuple[datetime, dict]] = []
+        for parcel in self.coordinator.registry.active():
+            raw = parcel.get("estimated_delivery")
+            parsed = dt_util.parse_datetime(raw) if raw else None
+            if parsed is None:
+                continue
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+            if parsed >= start_of_today:
+                candidates.append((parsed, parcel))
+        return min(candidates, key=lambda item: item[0]) if candidates else None
+
+    @property
+    def native_value(self) -> datetime | None:
+        result = self._next()
+        return result[0] if result else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        result = self._next()
+        if not result:
+            return {}
+        parcel = result[1]
+        return {
+            ATTR_PROVIDER: parcel.get("provider"),
+            ATTR_DESCRIPTION: parcel.get("description"),
+            ATTR_TRACKING_NUMBER: parcel.get("tracking_number"),
+            ATTR_STATUS_TEXT: parcel.get("status_text"),
+            ATTR_DELIVERY_WINDOW: parcel.get("delivery_window"),
+        }
 
 
 class _ReturnShipmentsSensor(_Base):

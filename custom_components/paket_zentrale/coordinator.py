@@ -59,6 +59,9 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         self.registry_status_counts: dict[str, int] = {}
         self.registry_active_count = 0
         self.registry_visible_count = 0
+        # Statuswechsel des letzten Abrufs; speist die Ereignis-Entität.
+        self.status_changes: list[dict] = []
+        self._first_update_done = False
         provider_config = dict(entry.data)
         one_time_amazon_otp = provider_config.get(CONF_AMAZON_OTP)
         if one_time_amazon_otp:
@@ -95,6 +98,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
 
     async def _async_update_data(self) -> list[dict]:
         await self.registry.async_load()
+        self.status_changes = []
         self._debug("update_started")
         try:
             timeout = self.provider.timeout()
@@ -149,8 +153,14 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         self.authentication_required = False
         self.last_update_success_time = dt_util.utcnow().isoformat()
         self.provider_status_counts = dict(Counter(parcel.status for parcel in parcels))
+        previous_statuses = {
+            key: parcel.get("status")
+            for key, parcel in self.registry.snapshot().items()
+        }
         self.registry.merge(parcels)
         self.registry.archive_due()
+        self.status_changes = self._detect_status_changes(previous_statuses)
+        self._first_update_done = True
         await self.registry.async_save()
 
         self.registry_status_counts = dict(
@@ -172,6 +182,34 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         # delivered, problem, and out-for-delivery totals separately.
         return self.registry.visible()
 
+    def _detect_status_changes(self, previous_statuses: dict) -> list[dict]:
+        """Return status changes since the previous update (no secrets)."""
+        changes: list[dict] = []
+        for key, parcel in self.registry.snapshot().items():
+            if parcel.get("archived", False):
+                continue
+            status = parcel.get("status", "unknown")
+            previous = previous_statuses.get(key)
+            if previous is None and not self._first_update_done:
+                # Bestand beim Start ist kein Ereignis.
+                continue
+            if previous == status:
+                continue
+            changes.append(
+                {
+                    "event_type": status,
+                    "identity": parcel.get("identity", key),
+                    "provider": parcel.get("provider"),
+                    "description": parcel.get("description"),
+                    "tracking_number": parcel.get("tracking_number"),
+                    "status": status,
+                    "previous_status": previous,
+                    "status_text": parcel.get("status_text"),
+                    "estimated_delivery": parcel.get("estimated_delivery"),
+                    "pickup_location": parcel.get("pickup_location"),
+                }
+            )
+        return changes
     def _capture_provider_auth_stage(self) -> None:
         """Capture a provider's redacted authentication stage for diagnostics."""
         self.provider_auth_stage = getattr(

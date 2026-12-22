@@ -1,4 +1,11 @@
 # Changelog
+## [Unreleased]
+### Added
+- Sensor "Next delivery" (timestamp): earliest expected delivery of all active shipments.
+- Event entity "Shipment event": fires on every shipment status change.
+- Binary sensor "Ready for pickup": on while an active shipment has a pickup location.
+### Changed
+- "Active shipments" is no longer a diagnostic entity.
 
 ## [0.1.53] - 2026-12-22
 

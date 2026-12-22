@@ -104,6 +104,9 @@ class ParcelRegistry:
             if not parcel.get("archived", False)
         ]
 
+    def snapshot(self) -> dict[str, dict]:
+        """Return a shallow copy of the register keyed by identity."""
+        return {key: dict(value) for key, value in self._parcels.items()}
     def all(self) -> list[dict]:
         return list(self._parcels.values())
 

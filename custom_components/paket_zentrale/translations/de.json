@@ -142,6 +142,9 @@
       },
       "connection_status": {
         "name": "Verbindungsstatus"
+      },
+      "next_delivery": {
+        "name": "Nächste Lieferung"
       }
     },
     "number": {
@@ -157,6 +160,29 @@
     "binary_sensor": {
       "authentication": {
         "name": "Anmeldung"
+      },
+      "pickup_ready": {
+        "name": "Abholbereit"
+      }
+    },
+    "event": {
+      "shipment_event": {
+        "name": "Sendungsereignis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "unknown": "Unbekannt",
+              "delivered": "Zugestellt",
+              "returning": "Rücksendung",
+              "problem": "Problem",
+              "in_transit": "Unterwegs",
+              "out_for_delivery": "In Zustellung",
+              "ordered": "Bestellt",
+              "preparing": "In Vorbereitung",
+              "returned": "Zurückgesendet"
+            }
+          }
+        }
       }
     }
   }
