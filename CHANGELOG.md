@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.49] - 2026-12-22
+
+### Added
+
+- Log a redacted structural summary when Amazon returns an unrecognized page after sign-in or OTP: host and path, HTTP status, page title, form IDs and action paths, input names and types, detected markers, and HTML length.
+
+### Security
+
+- The summary never contains query parameters, input values, e-mail addresses, cookies, tokens, passwords, or HTML excerpts.
+
+
+## [0.1.48] - 2026-12-22
+
+### Fixed
+
+- Amazon: Detect authentication states unambiguously; a regular order page is no longer classified as CAPTCHA or login challenge.
+- Amazon: Submit the actual `signIn` form instead of the first form on the page.
+- Amazon: Treat an unrecognized page after sign-in as an error instead of storing an invalid session.
+- Amazon: Report network errors and timeouts as temporarily unavailable.
+- Amazon: Send only the fields of the detected MFA or CVF variant.
+- Amazon: Send a browser User-Agent when fetching orders, keep cookie domain, path and secure attributes, and persist rotated cookies. The previous flat cookie format remains readable.
+- Amazon: The config flow shows the concrete cause (CAPTCHA, rejected credentials, unavailable, unexpected page) and offers a retry form.
+- DHL: Keep the current session across fetches so a rotated refresh token is used on the next update.
+- DHL: Keep the existing `id_token` when the refresh response omits it.
+- DHL: Transient errors (network, timeout, HTTP 5xx, rejection without `invalid_grant`) no longer trigger re-authentication.
+- DHL: An empty provider session never overwrites the stored session.
+
+### Added
+
+- DHL: Redacted debug logging for token refresh (flags and status codes only).
+- Tests for Amazon authentication, order fetching, DHL refresh and preserved behavior.
+
 ## [0.1.47] - 2026-12-21
 
 ### Added
