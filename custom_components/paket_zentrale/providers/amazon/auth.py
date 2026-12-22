@@ -172,6 +172,28 @@ class _FormParser(HTMLParser):
         return parser.forms
 
 
+class _HiddenParser(HTMLParser):
+    """Collect every hidden input of the whole page, regardless of form."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hidden: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if tag != "input":
+            return
+        values = {key: (val if val is not None else "") for key, val in attrs}
+        if values.get("type", "").casefold() == "hidden" and values.get("name"):
+            self.hidden[values["name"]] = values.get("value", "")
+
+    @staticmethod
+    def parse(html: str) -> dict[str, str]:
+        parser = _HiddenParser()
+        parser.feed(html)
+        parser.close()
+        return parser.hidden
+
+
 def _select_form(forms: list[_Form]) -> _Form | None:
     """Prefer `signIn`, then a form with email/password input, then first with action."""
     for form in forms:
@@ -635,8 +657,10 @@ class AmazonAuth:
         form: dict[str, str],
         base: str,
         cookies: dict[str, str] | None = None,
+        referer: str | None = None,
     ) -> tuple[str, str]:
-        headers = self._headers(base, url, form=True)
+        # Referer is the page that contained the form; target URL only as fallback.
+        headers = self._headers(base, referer or url, form=True)
         if cookies:
             headers["Cookie"] = "; ".join(
                 f"{key}={value}" for key, value in cookies.items()
@@ -743,12 +767,14 @@ class AmazonAuth:
         mfa = next((f for f in forms if is_mfa(f)), None)
         cvf = None if mfa else next((f for f in forms if is_cvf(f)), None)
         if mfa is not None:
-            verify_form = dict(mfa.fields)
+            # Like the ioBroker reference: all hidden inputs of the whole
+            # page, overridden by the MFA form's own fields.
+            verify_form = _HiddenParser.parse(html)
+            verify_form.update(mfa.fields)
             verify_form.pop("undefined", None)
+            verify_form["deviceId"] = verify_form.get("deviceId") or ""
             verify_form["otpCode"] = ""
-            remember = mfa.inputs.get("rememberDevice")
-            if remember is not None and remember[0] == "checkbox":
-                verify_form["rememberDevice"] = remember[1] or "true"
+            verify_form["rememberDevice"] = "true"
             # Empty/missing action: browsers post to the current page URL.
             used[0] = mfa
             return finish(verify_form, urljoin(response_url, mfa.action or ""))
@@ -790,7 +816,12 @@ class AmazonAuth:
         self.auth_stage = "otp_submitted"
         self._trace("otp_submitted")
         html, otp_response_url = await self._post_form(
-            http, pending["url"], form, pending["base"], pending["cookies"]
+            http,
+            pending["url"],
+            form,
+            pending["base"],
+            pending["cookies"],
+            referer=pending.get("referer"),
         )
         self.auth_challenge = detect_auth_challenge(html)
         state = detect_auth_state(html)
@@ -828,6 +859,7 @@ class AmazonAuth:
             "url": self._pending_otp["url"],
             "form": dict(self._pending_otp["form"]),
             "cookies": dict(self._pending_otp["cookies"]),
+            "referer": self._pending_otp.get("referer"),
         }
 
     def restore_pending_otp(self, pending: dict | None) -> None:
@@ -898,6 +930,7 @@ class AmazonAuth:
                 self._trace_http("sign_in_response", response, html)
                 self.auth_stage = "sign_in_page_received"
                 self._trace("sign_in_page_received")
+                page_url = str(response.url) or sign_in
                 action, form = self._form(html, sign_in)
                 self._trace_form("sign_in_form_parsed", action, form)
 
@@ -910,8 +943,9 @@ class AmazonAuth:
                 form.pop("ue_back", None)
                 form.pop("undefined", None)
                 html, response_url = await self._post_form(
-                    http, action, form, base
+                    http, action, form, base, referer=page_url
                 )
+                page_url = response_url
                 action, form = self._form(html, response_url)
                 self._trace_form("checkpoint_form_parsed", action, form)
 
@@ -932,8 +966,9 @@ class AmazonAuth:
                 self.auth_stage = "email_submitted"
                 self._trace("email_submitted")
                 html, response_url = await self._post_form(
-                    http, action, form, base
+                    http, action, form, base, referer=page_url
                 )
+                page_url = response_url
                 action, form = self._form(html, response_url)
                 self._trace_form("email_form_parsed", action, form)
 
@@ -942,8 +977,9 @@ class AmazonAuth:
             if self._is_two_step(html):
                 form["email"] = self.username
                 html, response_url = await self._post_form(
-                    http, action, form, base
+                    http, action, form, base, referer=page_url
                 )
+                page_url = response_url
                 action, form = self._form(html, response_url)
                 self._trace_form("password_form_parsed", action, form)
 
@@ -957,7 +993,7 @@ class AmazonAuth:
             self.auth_stage = "credentials_submitted"
             self._trace("credentials_submitted")
             html, response_url = await self._post_form(
-                http, action, form, base
+                http, action, form, base, referer=page_url
             )
 
             self.auth_challenge = detect_auth_challenge(html)
@@ -977,7 +1013,7 @@ class AmazonAuth:
                 self._trace("otp_device_selected", kind=kind)
                 LOGGER.debug("Amazon OTP device selected: %s", kind)
                 html, response_url = await self._post_form(
-                    http, device_url, device_form, base
+                    http, device_url, device_form, base, referer=response_url
                 )
                 self.auth_challenge = detect_auth_challenge(html)
                 state = detect_auth_state(html, response_url)
@@ -1007,16 +1043,18 @@ class AmazonAuth:
                 # Masked diagnostics: structure only, no values, no OTP.
                 LOGGER.debug(
                     "Amazon OTP form: id=%r name=%r action_path=%s "
-                    "post_path=%s fields=%s",
+                    "post_path=%s referer_path=%s fields=%s",
                     form_meta["id"],
                     form_meta["name"],
                     form_meta["action_path"],
                     urlsplit(verify_url).path,
+                    urlsplit(response_url).path,
                     sorted(verify_form)[:60],
                 )
                 self._pending_otp = {
                     "base": base,
                     "url": verify_url,
+                    "referer": response_url,
                     "form": dict(verify_form),
                     "cookies": self._cookies(http, base),
                 }

@@ -405,7 +405,9 @@ def test_mfa_empty_action_posts_to_current_url_without_invented_fields():
     form, post_url = AmazonAuth._prepare_otp_form(_MFA_EMPTY_ACTION, url)
     assert post_url == url
     assert "otpCode" in form
-    assert not {"rememberDevice", "deviceId"} & set(form)
+    # Reference behavior (ioBroker.parcel): deviceId/rememberDevice always sent.
+    assert form["deviceId"] == "" and form["rememberDevice"] == "true"
+    assert not {"code", "action", "auth-mfa-otpcode"} & set(form)
 
 
 def test_mfa_empty_action_full_login_posts_otp_to_mfa_url(caplog):
@@ -440,3 +442,63 @@ def test_form_with_empty_action_posts_to_current_url():
         '<form name="signIn" action=""><input type="hidden" name="k" value="v"></form>', url
     )
     assert action == url and form == {"k": "v"}
+
+
+# ------------------------------------------------- Referer = Seite mit dem Formular
+_MFA_WIDE = (
+    '<input type="hidden" name="outside" value="o1">'
+    '<form id="auth-mfa-form" method="post" action="/ap/signin">'
+    '<input type="hidden" name="appActionToken" value="tok">'
+    '<input type="text" name="otpCode" id="auth-mfa-otpcode"></form>'
+)
+
+
+def test_mfa_form_uses_page_wide_hidden_fields_and_empty_device_id():
+    form, _url = AmazonAuth._prepare_otp_form(_MFA_WIDE, "https://www.amazon.de/ap/mfa")
+    assert form["outside"] == "o1" and form["appActionToken"] == "tok"
+    assert form["deviceId"] == "" and form["rememberDevice"] == "true"
+    assert "undefined" not in form
+
+
+def test_mfa_form_keeps_existing_device_id():
+    html = _MFA_WIDE.replace(
+        '<input type="text"', '<input type="hidden" name="deviceId" value="dev9"><input type="text"'
+    )
+    form, _url = AmazonAuth._prepare_otp_form(html, "https://www.amazon.de/ap/mfa")
+    assert form["deviceId"] == "dev9"
+
+
+def test_form_posts_use_form_page_url_as_referer(caplog):
+    auth = AmazonAuth(AmazonSession({}), "user@example.invalid", "geheim-nur-test", _SECRET)
+    mfa_page_url = "https://www.amazon.de/ap/mfa/new-otp?x=1"
+    device_page_url = "https://www.amazon.de/ap/mfa/select?d=1"
+    sent: list[tuple[str, str, dict]] = []
+
+    get_urls: list[str] = []
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            get_urls.append(url)
+            return FakeResponse(body=_SIGNIN_PAGE)
+        data = kwargs.get("data") or {}
+        sent.append((url, kwargs["headers"]["Referer"], dict(data)))
+        if "password" in data:
+            return FakeResponse(body=_DEVICE_PAGE, url=device_page_url)
+        if "otpDeviceContext" in data:
+            return FakeResponse(body=_MFA_WIDE, url=mfa_page_url)
+        return FakeResponse(body=ORDER_PAGE, set_cookies={"session-id": "x"})
+
+    with caplog.at_level("DEBUG"):
+        _login(handler, auth)
+    # credentials POST: referer is the sign-in page, not the target URL
+    assert sent[0][1] == get_urls[0]
+    # device selection: referer is the page that listed the devices
+    assert sent[1][1] == device_page_url
+    # OTP: referer is the MFA page URL, hidden field outside the form is sent
+    otp_url, otp_referer, otp_form = sent[2]
+    assert otp_referer == mfa_page_url
+    assert otp_form["outside"] == "o1" and otp_form["deviceId"] == ""
+    assert otp_form["rememberDevice"] == "true" and otp_form["otpCode"].isdigit()
+    messages = " ".join(r.getMessage() for r in caplog.records)
+    assert "referer_path=/ap/mfa/new-otp" in messages
+    assert otp_form["otpCode"] not in messages

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.53] - 2026-12-22
+
+### Fixed
+
+- Amazon: Send the URL of the page that contained the form as `Referer` on every form POST, as a browser does. Previously the target URL was sent.
+- Amazon: Build the MFA OTP request like the ioBroker parcel adapter: all hidden fields of the page, `deviceId` (empty if missing), `otpCode` and `rememberDevice=true`.
+
+### Added
+
+- Amazon: The OTP form debug line includes the referer path.
+
 ## [0.1.52] - 2026-12-22
 
 ### Added
