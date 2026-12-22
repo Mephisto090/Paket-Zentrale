@@ -213,7 +213,7 @@ class _NextDeliverySensor(_Base):
 
 class _ReturnShipmentsSensor(_Base):
     _attr_translation_key = "return_shipments"
-    _attr_icon = "mdi:package-return"
+    _attr_icon = "mdi:keyboard-return"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
