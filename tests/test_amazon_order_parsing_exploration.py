@@ -20,9 +20,9 @@ from __future__ import annotations
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.const import STATUS_DELIVERED, STATUS_IN_TRANSIT
-from custom_components.paket_zentrale.providers.amazon.parser import parse_orders
-from custom_components.paket_zentrale.registry import ParcelRegistry
+from custom_components.parcel_hub.const import STATUS_DELIVERED, STATUS_IN_TRANSIT
+from custom_components.parcel_hub.providers.amazon.parser import parse_orders
+from custom_components.parcel_hub.registry import ParcelRegistry
 
 STORE = "www.amazon.de"
 ORDER_A = "302-0000001-0000001"

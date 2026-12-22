@@ -9,7 +9,7 @@ import asyncio
 import copy
 from types import SimpleNamespace
 
-from custom_components.paket_zentrale import (
+from custom_components.parcel_hub import (
     _FINGERPRINTS_KEY,
     _async_update_listener,
     _reload_fingerprint,

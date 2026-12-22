@@ -1,9 +1,9 @@
-"""Constants for Paket-Zentrale."""
+"""Constants for Parcel Hub."""
 
 from typing import Final
 
-DOMAIN: Final = "paket_zentrale"
-NAME: Final = "Paket-Zentrale"
+DOMAIN: Final = "parcel_hub"
+NAME: Final = "Parcel Hub"
 PLATFORMS: Final = ["sensor", "binary_sensor", "number", "button", "event"]
 
 CONF_PROVIDER: Final = "provider"

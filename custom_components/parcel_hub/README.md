@@ -1,4 +1,4 @@
-# Paket-Zentrale
+# Parcel Hub
 
 Native Home-Assistant-Custom-Integration for account-based parcel discovery.
 

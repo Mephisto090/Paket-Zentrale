@@ -1,4 +1,4 @@
-"""Redacted diagnostics for Paket-Zentrale."""
+"""Redacted diagnostics for Parcel Hub."""
 
 from __future__ import annotations
 

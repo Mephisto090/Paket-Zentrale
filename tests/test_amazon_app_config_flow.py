@@ -1,6 +1,6 @@
 """Beispieltests für den Phase-0-Config-Flow des Amazon-App-Logins (Task 5.3).
 
-Der echte ``PaketZentraleConfigFlow`` läuft gegen ``FakeHttp``: die
+Der echte ``ParcelHubConfigFlow`` läuft gegen ``FakeHttp``: die
 ``aiohttp.ClientSession`` im Modul ``config_flow`` wird durch eine Fabrik
 ersetzt, die eine ``FakeHttp``-Instanz liefert (kein Netzwerkzugriff).
 Eintragsanlage und Unique-ID-Prüfung des Flow-Managers werden auf der
@@ -17,8 +17,8 @@ import asyncio
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.paket_zentrale import config_flow as cf
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub import config_flow as cf
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_APP,
     CONF_AMAZON_OTP,
     CONF_AMAZON_TOTP_SECRET,
@@ -86,10 +86,10 @@ class _Session:
         return None
 
 
-class _Flow(cf.PaketZentraleConfigFlow):
+class _Flow(cf.ParcelHubConfigFlow):
     """Config-Flow ohne Home-Assistant-Kern: Eintragsliste und Unique-ID entfallen."""
 
-    handler = "paket_zentrale"
+    handler = "parcel_hub"
     flow_id = "test-flow"
 
     async def async_set_unique_id(self, unique_id=None, *, raise_on_progress=True):

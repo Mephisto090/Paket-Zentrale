@@ -4,8 +4,8 @@ import base64
 import pytest
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.amazon_flow import generate_totp
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.amazon_flow import generate_totp
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     adjacent_window_code,
 )
 

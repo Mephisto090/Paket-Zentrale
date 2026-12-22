@@ -8,12 +8,12 @@ import asyncio
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
 )
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
-from custom_components.paket_zentrale.providers.base import ProviderAuthError, ProviderUnavailable
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.providers.base import ProviderAuthError, ProviderUnavailable
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 REFRESH = "Atnr|refresh-secret-token"
@@ -24,7 +24,7 @@ def _config(stores: str = "amazon.de") -> dict:
         registrations={
             "amazon.de": AppRegistration(
                 device_serial="SERIAL0123456789ABCDEF",
-                device_name="Paket-Zentrale",
+                device_name="Parcel Hub",
                 refresh_token=REFRESH,
             )
         }

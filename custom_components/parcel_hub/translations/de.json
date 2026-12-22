@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Paket-Zentrale",
+        "title": "Paketzentrale",
         "description": "Lege ein Anbieter-Konto an. Die Anbindung erfolgt ausschließlich über dein eigenes Konto.",
         "data": {
           "account_name": "Konto- oder Personenname",
@@ -66,7 +66,7 @@
       },
       "amazon_registered": {
         "title": "{provider}-Gerät registriert",
-        "description": "Paket-Zentrale wurde als Gerät „{device_name}“ in deinem Amazon-Konto registriert. Du kannst die Registrierung jederzeit in deinem Amazon-Konto in der Liste der Geräte und Apps widerrufen. Klicke auf OK, um die Einrichtung abzuschließen.",
+        "description": "Paketzentrale wurde als Gerät „{device_name}“ in deinem Amazon-Konto registriert. Du kannst die Registrierung jederzeit in deinem Amazon-Konto in der Liste der Geräte und Apps widerrufen. Klicke auf OK, um die Einrichtung abzuschließen.",
         "data": {}
       }
     },
@@ -101,7 +101,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Paket-Zentrale Optionen",
+        "title": "Paketzentrale Optionen",
         "data": {
           "poll_interval": "Abrufintervall in Minuten",
           "archive_days": "Archivierung nach Tagen",

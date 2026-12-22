@@ -3,7 +3,7 @@ import json
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     APP_STATE_VERSION,
     STORES,
     AppRegistration,
@@ -90,7 +90,7 @@ import unicodedata as _ud
 
 from hypothesis import given as _given, settings as _settings, strategies as _st
 
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     DEVICE_NAME_MAX_LENGTH as _DN_MAX,
     DEVICE_NAME_PREFIX as _DN_PREFIX,
     _sanitize_name as _dn_sanitize,

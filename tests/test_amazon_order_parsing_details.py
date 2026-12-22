@@ -21,28 +21,28 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_APP,
     CONF_DEBUG_LOGGING,
     STATUS_DELIVERED,
     STATUS_IN_TRANSIT,
     STATUS_UNKNOWN,
 )
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log as dl
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon import diagnostics_log as dl
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
 )
-from custom_components.paket_zentrale.providers.amazon.parser import (
+from custom_components.parcel_hub.providers.amazon.parser import (
     _delivery_day,
     _segment_description,
     _segment_tracking,
     _split_order_cards,
     parse_orders,
 )
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
-from custom_components.paket_zentrale.registry import ParcelRegistry
-from custom_components.paket_zentrale.sensor import _NextDeliverySensor
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.registry import ParcelRegistry
+from custom_components.parcel_hub.sensor import _NextDeliverySensor
 from fakes import FakeHttp, FakeResponse
 
 STORE = "www.amazon.de"
@@ -376,7 +376,7 @@ def _app_config(stores: str, debug: bool) -> dict:
         registrations={
             store: AppRegistration(
                 device_serial="SERIAL0123456789ABCDEF",
-                device_name="Paket-Zentrale",
+                device_name="Parcel Hub",
                 refresh_token=REFRESH,
             )
             for store in stores.split(",")

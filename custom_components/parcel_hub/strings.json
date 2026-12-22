@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Paket-Zentrale",
+        "title": "Parcel Hub",
         "description": "Set up a provider account. Connections use only your own account.",
         "data": {
           "account_name": "Account or person name",
@@ -66,7 +66,7 @@
       },
       "amazon_registered": {
         "title": "{provider} device registered",
-        "description": "Paket-Zentrale was registered with your Amazon account as the device “{device_name}”. You can revoke the registration at any time in your Amazon account under the list of devices and apps. Click OK to finish the setup.",
+        "description": "Parcel Hub was registered with your Amazon account as the device “{device_name}”. You can revoke the registration at any time in your Amazon account under the list of devices and apps. Click OK to finish the setup.",
         "data": {}
       }
     },
@@ -101,7 +101,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Paket-Zentrale options",
+        "title": "Parcel Hub options",
         "data": {
           "poll_interval": "Polling interval in minutes",
           "archive_days": "Archive after days",

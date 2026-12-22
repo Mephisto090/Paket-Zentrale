@@ -1,4 +1,4 @@
-"""Config flow for Paket-Zentrale."""
+"""Config flow for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ _APP_DELIVERY_TEXT = {
 }
 
 
-class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class ParcelHubConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Set up one provider account."""
 
     VERSION = 1
@@ -928,10 +928,10 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return PaketZentraleOptionsFlow(config_entry)
+        return ParcelHubOptionsFlow(config_entry)
 
 
-class PaketZentraleOptionsFlow(config_entries.OptionsFlow):
+class ParcelHubOptionsFlow(config_entries.OptionsFlow):
     """Edit polling and retention settings."""
 
     def __init__(self, config_entry) -> None:

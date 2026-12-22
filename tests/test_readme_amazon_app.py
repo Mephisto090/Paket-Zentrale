@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import EVENTS
+from custom_components.parcel_hub.providers.amazon import diagnostics_log
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import EVENTS
 
 README = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
 _SPLIT = README.index("\n## Deutsch")
@@ -25,20 +25,20 @@ HEADINGS = {
 STATEMENTS = {
     "en": {
         "unofficial interface (18.2)": ["unofficial", "does not document", "Alexa app"],
-        "device name (18.3)": ["registers itself", '"Paket-Zentrale"'],
+        "device name (18.3)": ["registers itself", '"Parcel Hub"'],
         "terms of use (18.4)": ["terms of use", "restrictions on your Amazon account"],
-        "removal (18.5)": ["Removing the device", "Paket-Zentrale"],
+        "removal (18.5)": ["Removing the device", "Parcel Hub"],
         "cookie import alternative (18.6)": ["browser cookie import", "does not register a device"],
     },
     "de": {
         "unofficial interface (18.2)": ["inoffizielle", "nicht dokumentierte", "Alexa-App"],
-        "device name (18.3)": ["registriert sich", "„Paket-Zentrale“"],
+        "device name (18.3)": ["registriert sich", "„Parcel Hub“"],
         "terms of use (18.4)": ["Nutzungsbedingungen", "Einschränkungen deines Amazon-Kontos"],
-        "removal (18.5)": ["Gerät entfernen", "Paket-Zentrale"],
+        "removal (18.5)": ["Gerät entfernen", "Parcel Hub"],
         "cookie import alternative (18.6)": ["Browser-Cookie-Import", "registriert kein Gerät"],
     },
 }
-LOGGER_NAME = "custom_components.paket_zentrale.providers.amazon"
+LOGGER_NAME = "custom_components.parcel_hub.providers.amazon"
 
 
 def _table_rows(text: str) -> dict[str, str]:

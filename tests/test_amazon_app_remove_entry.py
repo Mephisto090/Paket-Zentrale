@@ -15,8 +15,8 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 
-import custom_components.paket_zentrale as integration
-from custom_components.paket_zentrale import async_remove_entry
+import custom_components.parcel_hub as integration
+from custom_components.parcel_hub import async_remove_entry
 from fakes import FakeHttp, FakeResponse
 
 DEREGISTER_URL = "/auth/deregister"
@@ -42,7 +42,7 @@ def _app_block(*, fresh: bool = True, stores=("amazon.de",)):
         "registrations": {
             store: {
                 "device_serial": f"SERIAL-{store}",
-                "device_name": "Paket-Zentrale",
+                "device_name": "Parcel Hub",
                 "refresh_token": REFRESH,
                 "access_token": ACCESS if fresh else "",
                 "access_expires_at": expires,

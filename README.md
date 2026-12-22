@@ -1,4 +1,5 @@
-# Paket-Zentrale
+# Parcel Hub
+*Formerly "Paket-Zentrale"; the integration domain changed from `paket_zentrale` to `parcel_hub`.*
 
 [Changelog](CHANGELOG.md)
 
@@ -45,25 +46,25 @@ Amazon OTP/2SV and Captcha pages are detected. Captchas are never bypassed. An e
 
 #### Unofficial Amazon interface and device registration
 
-The experimental Amazon app login uses an **unofficial interface that Amazon does not document**. Paket-Zentrale presents itself to Amazon as a device of the Alexa app. This interface may change or stop working at any time without notice.
+The experimental Amazon app login uses an **unofficial interface that Amazon does not document**. Parcel Hub presents itself to Amazon as a device of the Alexa app. This interface may change or stop working at any time without notice.
 
 - **Sign-in:** The sign-in runs globally through `www.amazon.com`, even if you use another store such as amazon.de. The same account credentials apply. If the account uses two-step verification, the one-time code is requested in the setup flow.
-- **Device registration:** During setup, Paket-Zentrale registers itself in your Amazon account as an app device named "Paket-Zentrale". The name is shown in the account only as far as Amazon allows it. Afterwards, the integration refreshes its session with the stored registration data instead of asking for your password again.
+- **Device registration:** During setup, Parcel Hub registers itself in your Amazon account as an app device named "Parcel Hub". The name is shown in the account only as far as Amazon allows it. Afterwards, the integration refreshes its session with the stored registration data instead of asking for your password again.
 - **Terms of use:** Using this interface may violate Amazon's terms of use and may lead to restrictions on your Amazon account. No legal assessment has been made. Use it at your own risk.
-- **Removing the device:** You can revoke the registration at any time in your Amazon account under Account → Devices (look for the device "Paket-Zentrale"). When you remove the Amazon entry from Paket-Zentrale, the integration tries to deregister the device. Amazon may refuse this, so check the device list afterwards and remove the device manually if it is still listed.
+- **Removing the device:** You can revoke the registration at any time in your Amazon account under Account → Devices (look for the device "Parcel Hub"). When you remove the Amazon entry from Parcel Hub, the integration tries to deregister the device. Amazon may refuse this, so check the device list afterwards and remove the device manually if it is still listed.
 - **Alternative without device registration:** The browser cookie import (a session as JSON containing cookies, see above) does not register a device in your Amazon account. Use it if you do not want to accept the risks described here. The session has to be renewed regularly.
 
 Passwords, one-time codes, tokens, and cookies are never written to the log. Log lines are masked.
 
 #### Logging and event catalog
 
-The Amazon provider logs through the standard logger `custom_components.paket_zentrale.providers.amazon`. By default, only failures appear (one WARNING per failed step). To see every step, enable debug logging in `configuration.yaml`:
+The Amazon provider logs through the standard logger `custom_components.parcel_hub.providers.amazon`. By default, only failures appear (one WARNING per failed step). To see every step, enable debug logging in `configuration.yaml`:
 
 ```yaml
 logger:
   default: warning
   logs:
-    custom_components.paket_zentrale.providers.amazon: debug
+    custom_components.parcel_hub.providers.amazon: debug
 ```
 
 Every line starts with `amazon` and contains `event=`, `step=`, `cid=` (correlation ID of one attempt) and `status=` (`ok`, `fail` or `info`). A step that runs without error writes one DEBUG line. A failed step writes the DEBUG line with `status=fail` and exactly one WARNING with `reason=`, `error_key=` and `trail=` (the sequence of steps so far, for example `10:ok,20:ok,31:fail`). Lines are masked: no passwords, one-time codes, tokens, cookies, e-mail addresses or digit runs of three or more digits. URLs appear only as host, path and query keys.
@@ -145,25 +146,25 @@ Amazon-OTP/2SV und Captchas werden erkannt. Captchas werden niemals umgangen. Be
 
 #### Inoffizielle Amazon-Schnittstelle und Geräteregistrierung
 
-Der experimentelle Amazon-App-Login verwendet eine **inoffizielle, von Amazon nicht dokumentierte Schnittstelle**. Paket-Zentrale gibt sich dabei gegenüber Amazon als Gerät der Alexa-App aus. Die Schnittstelle kann sich jederzeit ohne Vorankündigung ändern oder wegfallen.
+Der experimentelle Amazon-App-Login verwendet eine **inoffizielle, von Amazon nicht dokumentierte Schnittstelle**. Paketzentrale gibt sich dabei gegenüber Amazon als Gerät der Alexa-App aus. Die Schnittstelle kann sich jederzeit ohne Vorankündigung ändern oder wegfallen.
 
 - **Anmeldung:** Die Anmeldung läuft global über `www.amazon.com`, auch wenn du einen anderen Shop wie amazon.de nutzt. Es gelten dieselben Kontodaten. Bei aktivierter Bestätigung in zwei Schritten wird der Einmalcode im Einrichtungsdialog abgefragt.
-- **Geräteregistrierung:** Bei der Einrichtung registriert sich Paket-Zentrale in deinem Amazon-Konto als App-Gerät mit dem Namen „Paket-Zentrale“. Der Name wird im Konto nur angezeigt, soweit Amazon dies zulässt. Danach erneuert die Integration ihre Sitzung mit den gespeicherten Registrierungsdaten, ohne erneut nach dem Passwort zu fragen.
+- **Geräteregistrierung:** Bei der Einrichtung registriert sich Paketzentrale in deinem Amazon-Konto als App-Gerät mit dem Namen „Parcel Hub“. Der Name wird im Konto nur angezeigt, soweit Amazon dies zulässt. Danach erneuert die Integration ihre Sitzung mit den gespeicherten Registrierungsdaten, ohne erneut nach dem Passwort zu fragen.
 - **Nutzungsbedingungen:** Die Nutzung kann gegen die Nutzungsbedingungen von Amazon verstoßen und zu Einschränkungen deines Amazon-Kontos führen. Eine rechtliche Bewertung liegt nicht vor. Die Nutzung erfolgt auf eigenes Risiko.
-- **Gerät entfernen:** Du kannst die Registrierung jederzeit in deinem Amazon-Konto unter Konto → Geräte widerrufen (Gerät „Paket-Zentrale“). Wenn du den Amazon-Eintrag aus Paket-Zentrale entfernst, versucht die Integration, das Gerät zu deregistrieren. Amazon kann das ablehnen. Prüfe danach die Geräteliste und entferne das Gerät bei Bedarf manuell.
+- **Gerät entfernen:** Du kannst die Registrierung jederzeit in deinem Amazon-Konto unter Konto → Geräte widerrufen (Gerät „Parcel Hub“). Wenn du den Amazon-Eintrag aus Paketzentrale entfernst, versucht die Integration, das Gerät zu deregistrieren. Amazon kann das ablehnen. Prüfe danach die Geräteliste und entferne das Gerät bei Bedarf manuell.
 - **Alternative ohne Geräteregistrierung:** Der Browser-Cookie-Import (Sitzung als JSON mit Cookies, siehe oben) registriert kein Gerät in deinem Amazon-Konto. Nutze ihn, wenn du die hier beschriebenen Risiken nicht eingehen möchtest. Die Sitzung muss regelmäßig erneuert werden.
 
 Passwörter, Einmalcodes, Tokens und Cookies werden nie ins Log geschrieben. Logzeilen sind maskiert.
 
 #### Logging und Ereigniskatalog
 
-Der Amazon-Provider schreibt über den Standard-Logger `custom_components.paket_zentrale.providers.amazon`. Standardmäßig erscheinen nur Fehler (ein WARNING je fehlgeschlagenem Schritt). Um jeden Schritt zu sehen, das Debug-Logging in der `configuration.yaml` aktivieren:
+Der Amazon-Provider schreibt über den Standard-Logger `custom_components.parcel_hub.providers.amazon`. Standardmäßig erscheinen nur Fehler (ein WARNING je fehlgeschlagenem Schritt). Um jeden Schritt zu sehen, das Debug-Logging in der `configuration.yaml` aktivieren:
 
 ```yaml
 logger:
   default: warning
   logs:
-    custom_components.paket_zentrale.providers.amazon: debug
+    custom_components.parcel_hub.providers.amazon: debug
 ```
 
 Jede Zeile beginnt mit `amazon` und enthält `event=`, `step=`, `cid=` (Korrelations-ID eines Versuchs) und `status=` (`ok`, `fail` oder `info`). Ein fehlerfreier Schritt schreibt eine DEBUG-Zeile. Ein fehlgeschlagener Schritt schreibt die DEBUG-Zeile mit `status=fail` und genau ein WARNING mit `reason=`, `error_key=` und `trail=` (bisherige Schrittfolge, zum Beispiel `10:ok,20:ok,31:fail`). Die Zeilen sind maskiert: keine Passwörter, Einmalcodes, Tokens, Cookies, E-Mail-Adressen oder Ziffernfolgen ab drei Ziffern. URLs erscheinen nur als Host, Pfad und Query-Schlüssel.

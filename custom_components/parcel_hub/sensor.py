@@ -1,4 +1,4 @@
-"""Sensors for Paket-Zentrale."""
+"""Sensors for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -40,14 +40,14 @@ from .const import (
     STATUS_RETURNED,
     STATUS_RETURNING,
 )
-from .coordinator import PaketZentraleCoordinator
+from .coordinator import ParcelHubCoordinator
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
     """Create one overview entity plus technical diagnostics per account."""
-    coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ParcelHubCoordinator = hass.data[DOMAIN][entry.entry_id]
 
     entities: list[SensorEntity] = [
         _ActiveShipmentsSensor(coordinator, entry),
@@ -83,11 +83,11 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class _Base(CoordinatorEntity[PaketZentraleCoordinator], SensorEntity):
+class _Base(CoordinatorEntity[ParcelHubCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
@@ -309,7 +309,7 @@ class _CountSensor(_Base):
 
     def __init__(
         self,
-        coordinator: PaketZentraleCoordinator,
+        coordinator: ParcelHubCoordinator,
         entry: ConfigEntry,
         translation_key: str,
         status: str,
@@ -366,7 +366,7 @@ class _ParcelSensor(_Base):
 
     def __init__(
         self,
-        coordinator: PaketZentraleCoordinator,
+        coordinator: ParcelHubCoordinator,
         entry: ConfigEntry,
         identity: str,
     ) -> None:

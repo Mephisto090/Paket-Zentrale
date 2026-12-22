@@ -1,4 +1,4 @@
-"""Connectivity entities for Paket-Zentrale."""
+"""Connectivity entities for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, NAME
-from .coordinator import PaketZentraleCoordinator
+from .coordinator import ParcelHubCoordinator
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
-    coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ParcelHubCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [
             _AuthenticationSensor(coordinator, entry),
@@ -29,7 +29,7 @@ async def async_setup_entry(
 
 
 class _AuthenticationSensor(
-    CoordinatorEntity[PaketZentraleCoordinator], BinarySensorEntity
+    CoordinatorEntity[ParcelHubCoordinator], BinarySensorEntity
 ):
     _attr_has_entity_name = True
     _attr_translation_key = "authentication"
@@ -38,7 +38,7 @@ class _AuthenticationSensor(
     _attr_icon = "mdi:account-check"
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
@@ -61,7 +61,7 @@ class _AuthenticationSensor(
 
 
 class _PickupReadySensor(
-    CoordinatorEntity[PaketZentraleCoordinator], BinarySensorEntity
+    CoordinatorEntity[ParcelHubCoordinator], BinarySensorEntity
 ):
     """On while an active shipment has a pickup location (store, Packstation)."""
 
@@ -70,7 +70,7 @@ class _PickupReadySensor(
     _attr_icon = "mdi:store-marker"
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry

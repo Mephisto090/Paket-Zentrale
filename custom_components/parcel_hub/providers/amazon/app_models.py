@@ -18,7 +18,7 @@ AUTH_METHOD_WEB_LEGACY = "web_legacy"
 AUTH_METHOD_BROWSER = "browser_cookies"
 APP_STATE_VERSION = 1
 
-DEVICE_NAME_PREFIX = "Paket-Zentrale"
+DEVICE_NAME_PREFIX = "Parcel Hub"
 DEVICE_NAME_MAX_LENGTH = 40
 _DEVICE_NAME_SEPARATOR = " - "
 DEFAULT_STORE = "amazon.de"
@@ -279,7 +279,7 @@ def _sanitize_name(name: str) -> str:
 
 
 def build_device_name(account_name: str, *, multiple_entries: bool) -> str:
-    """``Paket-Zentrale`` plus the sanitized account name if several entries exist (max. 40 chars)."""
+    """``Parcel Hub`` plus the sanitized account name if several entries exist (max. 40 chars)."""
     if not multiple_entries:
         return DEVICE_NAME_PREFIX
     cleaned = _sanitize_name(account_name)

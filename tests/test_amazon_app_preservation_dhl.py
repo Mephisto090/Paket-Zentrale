@@ -16,17 +16,17 @@ from pathlib import Path
 
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from custom_components.paket_zentrale.models import Parcel
-from custom_components.paket_zentrale.providers.dhl.parser import (
+from custom_components.parcel_hub.models import Parcel
+from custom_components.parcel_hub.providers.dhl.parser import (
     normalize_status,
     parse_letters,
     parse_shipments,
 )
-from custom_components.paket_zentrale.registry import ParcelRegistry
+from custom_components.parcel_hub.registry import ParcelRegistry
 
 PBT = settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 
-ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "paket_zentrale"
+ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "parcel_hub"
 
 # Statustext -> bisher erwarteter normalisierter Status.
 STATUS_FIXTURES = [

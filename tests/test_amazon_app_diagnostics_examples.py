@@ -6,15 +6,15 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from custom_components.paket_zentrale.const import DOMAIN
-from custom_components.paket_zentrale.diagnostics import async_get_config_entry_diagnostics
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.const import DOMAIN
+from custom_components.parcel_hub.diagnostics import async_get_config_entry_diagnostics
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
     CookieRecord,
     ShopCookies,
 )
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 
 REFRESH = "Atnr|REFRESH-SECRET-1234"
 ACCESS = "Atna|ACCESS-SECRET-5678"
@@ -26,7 +26,7 @@ def _state() -> dict:
         registrations={
             "amazon.de": AppRegistration(
                 device_serial="SERIALSECRET0001",
-                device_name="Paket-Zentrale",
+                device_name="Parcel Hub",
                 refresh_token=REFRESH,
                 access_token=ACCESS,
                 access_expires_at=2000.0,

@@ -10,14 +10,14 @@ import asyncio
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
 )
-from custom_components.paket_zentrale.providers.amazon.app_session import AppAuthAdapter
-from custom_components.paket_zentrale.providers.amazon.auth import AmazonSession
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_session import AppAuthAdapter
+from custom_components.parcel_hub.providers.amazon.auth import AmazonSession
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 REFRESH = "Atnr|refresh-secret-token"
@@ -35,7 +35,7 @@ _cycles = st.lists(st.lists(_step, min_size=0, max_size=8), min_size=1, max_size
 def _state() -> AppState:
     reg = AppRegistration(
         device_serial="SERIAL0123456789ABCDEF",
-        device_name="Paket-Zentrale",
+        device_name="Parcel Hub",
         refresh_token=REFRESH,
     )
     return AppState(registrations={"amazon.de": reg})

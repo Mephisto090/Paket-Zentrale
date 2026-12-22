@@ -9,12 +9,12 @@ import json
 import re
 from pathlib import Path
 
-from custom_components.paket_zentrale.providers.amazon.app_errors import (
+from custom_components.parcel_hub.providers.amazon.app_errors import (
     ERROR_KEYS,
     Reason,
 )
 
-ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "paket_zentrale"
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "parcel_hub"
 STRINGS = json.loads((ROOT / "strings.json").read_text(encoding="utf-8"))
 DE = json.loads((ROOT / "translations" / "de.json").read_text(encoding="utf-8"))
 CONFIG_FLOW = (ROOT / "config_flow.py").read_text(encoding="utf-8")

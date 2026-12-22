@@ -1,6 +1,6 @@
 """Example tests for adapter and coordinator behaviour of the app login (Task 10.3).
 
-Runs the real ``PaketZentraleCoordinator._async_update_data`` and
+Runs the real ``ParcelHubCoordinator._async_update_data`` and
 ``_persist_provider_session`` against a real ``AmazonProvider`` with ``FakeHttp``
 (no network access). Parts of the coordinator that are not under test
 (registry, Home Assistant core) are replaced by small stand-ins.
@@ -16,13 +16,13 @@ from aiohttp import ClientConnectionError
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.paket_zentrale.const import CONF_AMAZON_APP, DOMAIN
-from custom_components.paket_zentrale.coordinator import PaketZentraleCoordinator
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.const import CONF_AMAZON_APP, DOMAIN
+from custom_components.parcel_hub.coordinator import ParcelHubCoordinator
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
 )
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 REFRESH = "Atnr|refresh-secret-token"
@@ -33,7 +33,7 @@ def _app_data(stores: str = "amazon.de") -> dict:
         registrations={
             "amazon.de": AppRegistration(
                 device_serial="SERIAL0123456789ABCDEF",
-                device_name="Paket-Zentrale",
+                device_name="Parcel Hub",
                 refresh_token=REFRESH,
             )
         }
@@ -146,13 +146,13 @@ class _Harness:
             debug_logging=False,
         )
         fake._debug = lambda *a, **k: None
-        fake._capture_provider_auth_stage = lambda: PaketZentraleCoordinator._capture_provider_auth_stage(fake)
-        fake._persist_provider_session = lambda: PaketZentraleCoordinator._persist_provider_session(fake)
+        fake._capture_provider_auth_stage = lambda: ParcelHubCoordinator._capture_provider_auth_stage(fake)
+        fake._persist_provider_session = lambda: ParcelHubCoordinator._persist_provider_session(fake)
         fake._detect_status_changes = lambda prev: []
         self.fake = fake
 
     def update(self):
-        return asyncio.run(PaketZentraleCoordinator._async_update_data(self.fake))
+        return asyncio.run(ParcelHubCoordinator._async_update_data(self.fake))
 
 
 def _ok_handler(method: str, url: str, kwargs: dict) -> FakeResponse:

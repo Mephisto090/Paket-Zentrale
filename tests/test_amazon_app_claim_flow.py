@@ -25,14 +25,14 @@ import logging
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     AppAuthClient,
     PageClass,
     _AuthCode,
     classify_login_page,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 EMAIL = "user@example.invalid"
@@ -103,7 +103,7 @@ def test_email_then_password_are_two_posts_with_resolved_actions(caplog) -> None
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", trace)
-        return await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        return await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     outcome = asyncio.run(run())
 
@@ -152,7 +152,7 @@ def test_password_post_http_400_is_logged_as_step_31_fail(caplog) -> None:
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", trace)
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -188,7 +188,7 @@ def test_any_4xx_on_email_post_is_fail_of_step_30(status) -> None:
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", trace)
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -210,7 +210,7 @@ def test_unknown_page_after_password_post_is_logged_under_step_31() -> None:
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", trace)
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -233,7 +233,7 @@ def test_error_box_after_email_post_is_rejected_at_step_30() -> None:
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", trace)
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -252,7 +252,7 @@ def test_form_action_outside_allowlist_is_never_posted_to() -> None:
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace(strict=True))
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())

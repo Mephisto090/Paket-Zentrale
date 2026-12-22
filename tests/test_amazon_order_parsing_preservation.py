@@ -18,7 +18,7 @@ from __future__ import annotations
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub.const import (
     STATUS_DELIVERED,
     STATUS_IN_TRANSIT,
     STATUS_ORDERED,
@@ -28,7 +28,7 @@ from custom_components.paket_zentrale.const import (
     STATUS_RETURNING,
     STATUS_UNKNOWN,
 )
-from custom_components.paket_zentrale.providers.amazon.parser import (
+from custom_components.parcel_hub.providers.amazon.parser import (
     normalize_status,
     parse_orders,
 )

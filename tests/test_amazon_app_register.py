@@ -17,14 +17,14 @@ import re
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     API_BASE_URL,
     REQUEST_TIMEOUT,
     AppAuthClient,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.app_models import AppRegistration
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import (
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.app_models import AppRegistration
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import (
     EVENTS,
     LOGGER,
     LoginTrace,
@@ -57,7 +57,7 @@ REGISTER_OK = {
 
 def _reg() -> AppRegistration:
     return AppRegistration(
-        device_serial=SERIAL, device_name="Paket-Zentrale", refresh_token=REFRESH,
+        device_serial=SERIAL, device_name="Parcel Hub", refresh_token=REFRESH,
         access_token=ACCESS, access_expires_at=1.0, registered_at=1.0,
     )
 
@@ -106,12 +106,12 @@ def _assert_structure(caplog, trace) -> None:
 def test_register_success_sends_profile_and_logs_events_60_and_70(caplog):
     handler = lambda m, u, k: FakeResponse(json_data=REGISTER_OK)  # noqa: E731
     result, http, trace = _run(
-        handler, lambda c: c.register(CODE, VERIFIER, SERIAL, "Paket-Zentrale"), caplog,
+        handler, lambda c: c.register(CODE, VERIFIER, SERIAL, "Parcel Hub"), caplog,
     )
 
     assert isinstance(result, AppRegistration)
     assert result.refresh_token == REFRESH and result.access_token == ACCESS
-    assert result.device_serial == SERIAL and result.device_name == "Paket-Zentrale"
+    assert result.device_serial == SERIAL and result.device_name == "Parcel Hub"
     assert result.access_expires_at > result.registered_at > 0
 
     assert len(http.requests) == 1
@@ -122,7 +122,7 @@ def test_register_success_sends_profile_and_logs_events_60_and_70(caplog):
     body = kwargs["json"]
     assert body["auth_data"]["authorization_code"] == CODE
     assert body["auth_data"]["code_algorithm"] == "SHA-256"
-    assert body["registration_data"]["device_name"] == "Paket-Zentrale"
+    assert body["registration_data"]["device_name"] == "Parcel Hub"
     assert body["registration_data"]["device_serial"] == SERIAL
     assert body["cookies"]["domain"] == ".amazon.de"
     assert "bearer" in body["requested_token_type"]
@@ -154,7 +154,7 @@ def test_register_success_sends_profile_and_logs_events_60_and_70(caplog):
 def test_register_failures_map_reason_and_warn_once(caplog, response, reason):
     result, http, trace = _run(
         lambda m, u, k: response,
-        lambda c: c.register(CODE, VERIFIER, SERIAL, "Paket-Zentrale"), caplog,
+        lambda c: c.register(CODE, VERIFIER, SERIAL, "Parcel Hub"), caplog,
     )
 
     assert isinstance(result, AppAuthFailure)

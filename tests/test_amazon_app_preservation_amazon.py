@@ -22,14 +22,14 @@ import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 from yarl import URL
 
-from custom_components.paket_zentrale import config_flow as cf
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub import config_flow as cf
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_APP,
     CONF_AUTH_METHOD,
     CONF_TOKEN,
 )
-from custom_components.paket_zentrale.providers.amazon.parser import parse_orders
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.providers.amazon.parser import parse_orders
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 PBT = settings(max_examples=100, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -120,8 +120,8 @@ class _Session:
         return None
 
 
-class _Flow(cf.PaketZentraleConfigFlow):
-    handler = "paket_zentrale"
+class _Flow(cf.ParcelHubConfigFlow):
+    handler = "parcel_hub"
     flow_id = "test-flow"
 
     async def async_set_unique_id(self, unique_id=None, *, raise_on_progress=True):
@@ -223,7 +223,7 @@ def test_legacy_and_browser_entries_read_token_and_fetch_without_login(stores, s
 
 # ------------------------------------------------------------------ 8.5 kein ssl=False
 def test_integration_code_never_disables_certificate_verification():
-    root = Path(__file__).resolve().parent.parent / "custom_components" / "paket_zentrale"
+    root = Path(__file__).resolve().parent.parent / "custom_components" / "parcel_hub"
     files = list(root.rglob("*.py"))
     assert files
     pattern = re.compile(r"ssl\s*=\s*False|verify_ssl\s*=\s*False|CERT_NONE|check_hostname\s*=\s*False")

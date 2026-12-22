@@ -18,11 +18,11 @@ import pytest
 from aiohttp import ClientConnectionError
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from custom_components.paket_zentrale.const import CONF_TOKEN
-from custom_components.paket_zentrale.coordinator import PaketZentraleCoordinator
-from custom_components.paket_zentrale.providers.base import ProviderAuthError, ProviderUnavailable
-from custom_components.paket_zentrale.providers.dhl.auth import DHLAuth, DHLSession
-from custom_components.paket_zentrale.providers.dhl.provider import DHLProvider
+from custom_components.parcel_hub.const import CONF_TOKEN
+from custom_components.parcel_hub.coordinator import ParcelHubCoordinator
+from custom_components.parcel_hub.providers.base import ProviderAuthError, ProviderUnavailable
+from custom_components.parcel_hub.providers.dhl.auth import DHLAuth, DHLSession
+from custom_components.parcel_hub.providers.dhl.provider import DHLProvider
 from fakes import FakeHttp, FakeResponse
 
 PBT = settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -177,7 +177,7 @@ def test_h2_h5_rotated_refresh_token_survives_client_failure_and_restart(new_ref
     with pytest.raises(Exception):  # noqa: B017 - Folgefehler wird simuliert
         asyncio.run(run())
 
-    PaketZentraleCoordinator._persist_provider_session(_coordinator(entry, provider))
+    ParcelHubCoordinator._persist_provider_session(_coordinator(entry, provider))
     restarted = _provider_for(entry)._session()
     assert restarted.refresh_token == new_refresh
 
@@ -190,7 +190,7 @@ def test_h5_persist_does_not_overwrite_stored_session_with_empty_values(refresh)
     entry = _entry(stored)
     provider = _provider_for(entry)
     provider.auth = DHLAuth(DHLSession(), dict(entry.data))  # leere Sitzung im Provider
-    PaketZentraleCoordinator._persist_provider_session(_coordinator(entry, provider))
+    ParcelHubCoordinator._persist_provider_session(_coordinator(entry, provider))
     assert _provider_for(entry)._session().refresh_token == refresh
 
 

@@ -3,7 +3,7 @@ import copy
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AUTH_METHOD_APP,
     AUTH_METHOD_BROWSER,
     AUTH_METHOD_WEB_LEGACY,

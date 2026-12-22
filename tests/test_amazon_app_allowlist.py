@@ -3,11 +3,11 @@ from urllib.parse import urlsplit
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     allowed_hosts,
     is_allowed_url,
 )
-from custom_components.paket_zentrale.providers.amazon.app_models import STORES
+from custom_components.parcel_hub.providers.amazon.app_models import STORES
 
 _ALLOWED = sorted(allowed_hosts())
 _label = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789-", min_size=1, max_size=12)

@@ -4,7 +4,7 @@ import string
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log as dl
+from custom_components.parcel_hub.providers.amazon import diagnostics_log as dl
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _DIGITS3 = re.compile(r"\d{3}")

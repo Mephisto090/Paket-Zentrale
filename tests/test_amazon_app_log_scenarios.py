@@ -24,17 +24,17 @@ from dataclasses import dataclass, field
 import aiohttp
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     AppAuthClient,
     PendingMfa,
     _AuthCode,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LOGGER, LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LOGGER, LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 STORE = "amazon.de"
-APP_LOGGER_PREFIX = "custom_components.paket_zentrale"
+APP_LOGGER_PREFIX = "custom_components.parcel_hub"
 
 # -- Seitenvorlagen (Struktur wie in tests/test_amazon_app_login_flow.py) ---------
 
@@ -325,10 +325,10 @@ def _build_handler(scn: Scenario):
 
 
 def _reg(s: Secrets):
-    from custom_components.paket_zentrale.providers.amazon.app_models import AppRegistration
+    from custom_components.parcel_hub.providers.amazon.app_models import AppRegistration
 
     return AppRegistration(
-        device_serial="SERIAL0123456789ABCDEF", device_name="Paket-Zentrale",
+        device_serial="SERIAL0123456789ABCDEF", device_name="Parcel Hub",
         refresh_token=s.refresh_token, access_token=s.access_token,
         access_expires_at=1.0, registered_at=1.0,
     )
@@ -340,7 +340,7 @@ async def _drive(scn: Scenario, http: FakeHttp, trace: LoginTrace) -> str:
     client = AppAuthClient(http, STORE, trace)
     try:
         outcome = await client.start_login(
-            s.email, s.password, s.totp_secret if scn.use_totp else None, "Paket-Zentrale",
+            s.email, s.password, s.totp_secret if scn.use_totp else None, "Parcel Hub",
         )
         if outcome.pending is not None and outcome.pending.kind == "approval":
             if scn.resume_after_approval:
@@ -351,7 +351,7 @@ async def _drive(scn: Scenario, http: FakeHttp, trace: LoginTrace) -> str:
         if not isinstance(outcome.state, _AuthCode):
             return "no_code"
         code = outcome.state
-        reg = await client.register(code.code, code.code_verifier, code.serial, "Paket-Zentrale")
+        reg = await client.register(code.code, code.code_verifier, code.serial, "Parcel Hub")
         reg = await client.refresh_access_token(reg)
         await client.exchange_cookies(reg, STORE)
         return "success"
@@ -424,7 +424,7 @@ _REASON_RE = re.compile(r" reason=(?P<reason>[^\s=]+)(?: |$)")
 )
 @given(scn=scenarios())
 def test_line_structure_correlation_and_warning_rule(scn: Scenario, caplog):
-    from custom_components.paket_zentrale.providers.amazon.diagnostics_log import EVENTS
+    from custom_components.parcel_hub.providers.amazon.diagnostics_log import EVENTS
 
     result = run_scenario(scn, caplog)
     assert result.records, "ein Szenario muss mindestens eine Logzeile erzeugen"

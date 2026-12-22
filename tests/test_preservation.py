@@ -22,31 +22,31 @@ from aiohttp import ClientConnectionError  # noqa: F401  (für Konsistenz der Im
 from hypothesis import HealthCheck, given, settings, strategies as st
 from homeassistant.exceptions import ConfigEntryAuthFailed
 
-from custom_components.paket_zentrale.amazon_flow import generate_totp
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub.amazon_flow import generate_totp
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_STORES,
     CONF_PASSWORD,
     CONF_TOKEN,
     CONF_USERNAME,
 )
-from custom_components.paket_zentrale.coordinator import PaketZentraleCoordinator
-from custom_components.paket_zentrale.diagnostics import async_get_config_entry_diagnostics
-from custom_components.paket_zentrale.models import Parcel
-from custom_components.paket_zentrale.providers.amazon.auth import (
+from custom_components.parcel_hub.coordinator import ParcelHubCoordinator
+from custom_components.parcel_hub.diagnostics import async_get_config_entry_diagnostics
+from custom_components.parcel_hub.models import Parcel
+from custom_components.parcel_hub.providers.amazon.auth import (
     AmazonAuth,
     AmazonSession,
     _amazon_base_url,
     _masked_value,
     _redact_html,
 )
-from custom_components.paket_zentrale.providers.amazon.client import AmazonClient
-from custom_components.paket_zentrale.providers.amazon.parser import parse_orders
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
-from custom_components.paket_zentrale.providers.base import ProviderAuthError, ProviderUnavailable
-from custom_components.paket_zentrale.providers.dhl.auth import TOKEN_URL, DHLAuth, DHLSession
-from custom_components.paket_zentrale.providers.dhl.parser import parse_shipments
-from custom_components.paket_zentrale.providers.dhl.provider import DHLProvider
-from custom_components.paket_zentrale.registry import ParcelRegistry
+from custom_components.parcel_hub.providers.amazon.client import AmazonClient
+from custom_components.parcel_hub.providers.amazon.parser import parse_orders
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.providers.base import ProviderAuthError, ProviderUnavailable
+from custom_components.parcel_hub.providers.dhl.auth import TOKEN_URL, DHLAuth, DHLSession
+from custom_components.parcel_hub.providers.dhl.parser import parse_shipments
+from custom_components.parcel_hub.providers.dhl.provider import DHLProvider
+from custom_components.parcel_hub.registry import ParcelRegistry
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 from urllib.parse import urlsplit
 
@@ -416,7 +416,7 @@ def test_dhl_login_code_is_redeemed_once_and_removed_after_persisting(code, veri
     assert posts[0][1]["code"] == code and posts[0][1]["code_verifier"] == verifier
     assert provider.config["dhl_login_code"] is None
 
-    PaketZentraleCoordinator._persist_provider_session(_dhl_coordinator(entry, provider))
+    ParcelHubCoordinator._persist_provider_session(_dhl_coordinator(entry, provider))
     assert "dhl_login_code" not in entry.data and "dhl_code_verifier" not in entry.data
     assert json.loads(entry.data[CONF_TOKEN])["refresh_token"] == "r-neu"
 
@@ -470,7 +470,7 @@ def test_invalid_grant_on_refresh_still_triggers_reauth(status):
         authentication_required=False,
     )
     with pytest.raises(ConfigEntryAuthFailed):
-        asyncio.run(PaketZentraleCoordinator._async_update_data(fake))
+        asyncio.run(ParcelHubCoordinator._async_update_data(fake))
     assert fake.authentication_required is True
 
 

@@ -1,11 +1,11 @@
 from datetime import date
 
-from custom_components.paket_zentrale.providers.dhl.auth import (
+from custom_components.parcel_hub.providers.dhl.auth import (
     DHLSession,
     build_authorization_url,
     create_pkce_pair,
 )
-from custom_components.paket_zentrale.providers.dhl.parser import (
+from custom_components.parcel_hub.providers.dhl.parser import (
     normalize_status,
     parse_letters,
     parse_shipments,

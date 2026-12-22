@@ -4,9 +4,9 @@ import re
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log as dl
+from custom_components.parcel_hub.providers.amazon import diagnostics_log as dl
 
-LOGGER_NAME = "custom_components.paket_zentrale.providers.amazon"
+LOGGER_NAME = "custom_components.parcel_hub.providers.amazon"
 
 
 def test_formats():

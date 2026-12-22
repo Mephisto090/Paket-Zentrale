@@ -15,17 +15,17 @@ import logging
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     AppAuthClient,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     CookieRecord,
     ShopCookies,
 )
-from custom_components.paket_zentrale.providers.amazon.client import ORDER_HISTORY
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LOGGER, LoginTrace
+from custom_components.parcel_hub.providers.amazon.client import ORDER_HISTORY
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LOGGER, LoginTrace
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 REFRESH = "Atnr|refresh-secret-token"
@@ -39,7 +39,7 @@ LOGIN_REQUIRED_PAGE = (
 
 def _reg() -> AppRegistration:
     return AppRegistration(
-        device_serial=SERIAL, device_name="Paket-Zentrale", refresh_token=REFRESH,
+        device_serial=SERIAL, device_name="Parcel Hub", refresh_token=REFRESH,
         access_token=ACCESS, access_expires_at=1.0, registered_at=1.0,
     )
 
@@ -83,7 +83,7 @@ def test_start_login_sends_frc_and_map_md_start_cookies(caplog):
     async def op(client):
         with pytest.raises(AppAuthFailure) as exc_info:
             await client.start_login(
-                "user@example.invalid", "geheim-nur-test-12345", None, "Paket-Zentrale",
+                "user@example.invalid", "geheim-nur-test-12345", None, "Parcel Hub",
             )
         return exc_info.value
 

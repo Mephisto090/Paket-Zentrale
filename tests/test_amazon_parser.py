@@ -1,5 +1,5 @@
-from custom_components.paket_zentrale.providers.amazon.auth import AmazonSession
-from custom_components.paket_zentrale.providers.amazon.parser import detect_auth_state, normalize_status, parse_orders
+from custom_components.parcel_hub.providers.amazon.auth import AmazonSession
+from custom_components.parcel_hub.providers.amazon.parser import detect_auth_state, normalize_status, parse_orders
 
 
 def test_parse_amazon_order_fixture_without_retaining_html():

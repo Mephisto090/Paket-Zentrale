@@ -1,4 +1,4 @@
-Paket-Zentrale does not include 17TRACK or Mail and Packages.
+Parcel Hub does not include 17TRACK or Mail and Packages.
 
 The project design was informed by the MIT-licensed ioBroker.parcel adapter,
 but no provider credentials, cookies, tokens, API keys, or TLS workarounds are

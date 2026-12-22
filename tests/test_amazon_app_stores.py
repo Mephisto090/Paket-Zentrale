@@ -13,7 +13,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     STORES,
     AppRegistration,
     AppState,
@@ -21,8 +21,8 @@ from custom_components.paket_zentrale.providers.amazon.app_models import (
     normalize_stores,
     store_domain,
 )
-from custom_components.paket_zentrale.providers.amazon.provider import AmazonProvider
-from custom_components.paket_zentrale.providers.base import ProviderUnavailable
+from custom_components.parcel_hub.providers.amazon.provider import AmazonProvider
+from custom_components.parcel_hub.providers.base import ProviderUnavailable
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 ALL_STORES = list(STORES)
@@ -41,7 +41,7 @@ def _config(stores: list[str]) -> dict:
         registrations={
             "amazon.de": AppRegistration(
                 device_serial="SERIAL0123456789ABCDEF",
-                device_name="Paket-Zentrale",
+                device_name="Parcel Hub",
                 refresh_token=REFRESH,
             )
         }

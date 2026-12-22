@@ -1,4 +1,4 @@
-"""Paket-Zentrale providers."""
+"""Parcel Hub providers."""
 
 from .providers import PROVIDER_CLASSES
 

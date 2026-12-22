@@ -13,12 +13,12 @@ from unittest.mock import patch
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     AppAuthClient,
     PageClass,
     classify_login_page,
 )
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 EMAIL = "user@example.invalid"
@@ -157,7 +157,7 @@ def test_property_17_resume_is_one_get_per_click_without_password(
     async def run():
         http = FakeHttp(login_handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        outcome = await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
         assert outcome.approval_required is True
         assert outcome.pending is not None and outcome.pending.kind == "approval"
         pending = outcome.pending

@@ -1,4 +1,4 @@
-"""Button entities for Paket-Zentrale."""
+"""Button entities for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -10,19 +10,19 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import PaketZentraleCoordinator
+from .coordinator import ParcelHubCoordinator
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
     """Create the manual update button."""
-    coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ParcelHubCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([_UpdateNowButton(coordinator, entry)])
 
 
 class _UpdateNowButton(
-    CoordinatorEntity[PaketZentraleCoordinator], ButtonEntity
+    CoordinatorEntity[ParcelHubCoordinator], ButtonEntity
 ):
     """Trigger an immediate provider synchronization."""
 
@@ -32,14 +32,14 @@ class _UpdateNowButton(
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="Paket-Zentrale",
+            manufacturer="Parcel Hub",
         )
 
     @property

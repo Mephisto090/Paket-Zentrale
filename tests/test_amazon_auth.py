@@ -17,9 +17,9 @@ import pytest
 from aiohttp import ClientConnectionError
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.auth import AmazonAuth, AmazonSession
-from custom_components.paket_zentrale.providers.amazon.parser import detect_auth_state
-from custom_components.paket_zentrale.providers.base import (
+from custom_components.parcel_hub.providers.amazon.auth import AmazonAuth, AmazonSession
+from custom_components.parcel_hub.providers.amazon.parser import detect_auth_state
+from custom_components.parcel_hub.providers.base import (
     ProviderAuthError,
     ProviderError,
     ProviderUnavailable,
@@ -361,7 +361,7 @@ def test_unknown_page_summary_and_log_contain_no_secrets(caplog):
 
 
 def test_unknown_page_summary_includes_masked_messages_and_structure():
-    from custom_components.paket_zentrale.providers.amazon.auth import (
+    from custom_components.parcel_hub.providers.amazon.auth import (
         _summarize_unknown_page,
     )
 

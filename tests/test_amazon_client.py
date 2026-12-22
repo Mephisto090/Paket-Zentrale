@@ -16,16 +16,16 @@ import pytest
 from aiohttp import ClientConnectionError
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from custom_components.paket_zentrale.config_flow import PaketZentraleConfigFlow
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub.config_flow import ParcelHubConfigFlow
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_STORES,
     CONF_AMAZON_TOTP_SECRET,
     CONF_PASSWORD,
     CONF_USERNAME,
 )
-from custom_components.paket_zentrale.providers.amazon.auth import AmazonAuth, AmazonSession
-from custom_components.paket_zentrale.providers.amazon.client import AmazonClient
-from custom_components.paket_zentrale.providers.base import ProviderAuthError, ProviderUnavailable
+from custom_components.parcel_hub.providers.amazon.auth import AmazonAuth, AmazonSession
+from custom_components.parcel_hub.providers.amazon.client import AmazonClient
+from custom_components.parcel_hub.providers.base import ProviderAuthError, ProviderUnavailable
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 PBT = settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -100,7 +100,7 @@ def test_config_flow_shows_concrete_cause_and_retry_form(scenario, user):
         raise error
 
     async def run():
-        flow = PaketZentraleConfigFlow()
+        flow = ParcelHubConfigFlow()
         flow._provider = "amazon"
         flow._amazon_data = {CONF_USERNAME: user, CONF_PASSWORD: "pw-test", CONF_AMAZON_STORES: "amazon.de"}
         with patch.object(AmazonAuth, "async_ensure_session", failing_login):
@@ -122,7 +122,7 @@ def test_config_flow_with_totp_secret_shows_cause_not_manual_otp(stage, expected
         raise ProviderAuthError("Amazon returned an unrecognized page after OTP")
 
     async def run():
-        flow = PaketZentraleConfigFlow()
+        flow = ParcelHubConfigFlow()
         flow._provider = "amazon"
         flow._amazon_data = {
             CONF_USERNAME: "u@example.invalid",

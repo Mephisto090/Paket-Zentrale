@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from custom_components.paket_zentrale import async_migrate_entry
+from custom_components.parcel_hub import async_migrate_entry
 
 
 class _FakeConfigEntries:

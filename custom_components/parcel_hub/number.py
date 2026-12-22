@@ -1,4 +1,4 @@
-"""Number entities for Paket-Zentrale."""
+"""Number entities for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -11,19 +11,19 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL, DOMAIN
-from .coordinator import PaketZentraleCoordinator
+from .coordinator import ParcelHubCoordinator
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
     """Create the polling interval control."""
-    coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ParcelHubCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([_PollingIntervalNumber(coordinator, entry)])
 
 
 class _PollingIntervalNumber(
-    CoordinatorEntity[PaketZentraleCoordinator], NumberEntity
+    CoordinatorEntity[ParcelHubCoordinator], NumberEntity
 ):
     """Control the provider polling interval in minutes."""
 
@@ -38,14 +38,14 @@ class _PollingIntervalNumber(
     _attr_mode = NumberMode.BOX
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="Paket-Zentrale",
+            manufacturer="Parcel Hub",
         )
 
     @property

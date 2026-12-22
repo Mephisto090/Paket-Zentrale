@@ -28,20 +28,20 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.paket_zentrale import config_flow as cf
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub import config_flow as cf
+from custom_components.parcel_hub.const import (
     CONF_AMAZON_APP,
     CONF_AMAZON_TOTP_SECRET,
     CONF_AUTH_METHOD,
     CONF_PASSWORD,
     CONF_USERNAME,
 )
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     AppAuthClient,
     _is_code_url,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LOGGER, LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LOGGER, LoginTrace
 from fakes import ORDER_PAGE, FakeHttp, FakeResponse
 
 EMAIL = "user@example.invalid"
@@ -154,8 +154,8 @@ class _Session:
         return None
 
 
-class _Flow(cf.PaketZentraleConfigFlow):
-    handler = "paket_zentrale"
+class _Flow(cf.ParcelHubConfigFlow):
+    handler = "parcel_hub"
     flow_id = "test-flow"
 
     async def async_set_unique_id(self, unique_id=None, *, raise_on_progress=True):
@@ -270,7 +270,7 @@ def test_login_otp_maplanding_404_registers_exchanges_and_creates_entry(
     start_frc = dict(p.split("=", 1) for p in start_cookie.split("; "))["frc"]
     assert body["user_context_map"]["frc"] == start_frc
     assert body["registration_data"]["device_serial"] == bytes.fromhex(client_id_hex).decode().split("#")[0]
-    assert body["registration_data"]["device_name"].startswith("Paket-Zentrale")
+    assert body["registration_data"]["device_name"].startswith("Parcel Hub")
 
     # Cookie-Tausch und Bestellseite wurden angefragt, keine Deregistrierung.
     assert any("exchangetoken" in r[1] or r[1].endswith("/auth/token") for r in requests)
@@ -323,7 +323,7 @@ def test_code_on_foreign_host_or_wrong_path_is_not_accepted(bad_url):
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace(strict=True))
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())

@@ -4,7 +4,7 @@ import string
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log as dl
+from custom_components.parcel_hub.providers.amazon import diagnostics_log as dl
 
 # Geheimnisse: eindeutiger Marker plus Buchstaben, ohne HTML-/JSON-Sonderzeichen.
 secret = st.text(alphabet=string.ascii_letters, min_size=6, max_size=16).map(lambda s: "SECRETxq" + s)

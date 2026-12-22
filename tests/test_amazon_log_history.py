@@ -3,7 +3,7 @@ import logging
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon import diagnostics_log as dl
+from custom_components.parcel_hub.providers.amazon import diagnostics_log as dl
 
 _QUIET = logging.getLogger("test_amazon_log_history_quiet")
 _QUIET.addHandler(logging.NullHandler())

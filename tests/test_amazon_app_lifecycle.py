@@ -6,22 +6,22 @@ import asyncio
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
     CookieRecord,
     ShopCookies,
 )
-from custom_components.paket_zentrale.providers.amazon.app_session import AppAuthAdapter
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_session import AppAuthAdapter
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 NOW = 1_800_000_000.0
 
 
 def _state(expires: float | None = None, with_cookie: bool = False) -> AppState:
-    reg = AppRegistration(device_serial="SERIAL", device_name="Paket-Zentrale", refresh_token="rt-old")
+    reg = AppRegistration(device_serial="SERIAL", device_name="Parcel Hub", refresh_token="rt-old")
     shops = {}
     if with_cookie:
         shops["amazon.de"] = ShopCookies(

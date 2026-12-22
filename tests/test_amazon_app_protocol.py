@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from hypothesis import given, settings, strategies as st
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     DEVICE_TYPE,
     OAUTH_SCOPE,
     build_client_id,
@@ -14,7 +14,7 @@ from custom_components.paket_zentrale.providers.amazon.app_auth import (
     code_challenge,
     create_code_verifier,
 )
-from custom_components.paket_zentrale.providers.amazon.app_models import STORES
+from custom_components.parcel_hub.providers.amazon.app_models import STORES
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
 

@@ -20,7 +20,7 @@ from .const import (
     STATUS_RETURNING,
     STATUS_UNKNOWN,
 )
-from .coordinator import PaketZentraleCoordinator
+from .coordinator import ParcelHubCoordinator
 
 EVENT_TYPES = [
     STATUS_ORDERED,
@@ -38,11 +38,11 @@ EVENT_TYPES = [
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
-    coordinator: PaketZentraleCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator: ParcelHubCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([_ShipmentEvent(coordinator, entry)])
 
 
-class _ShipmentEvent(CoordinatorEntity[PaketZentraleCoordinator], EventEntity):
+class _ShipmentEvent(CoordinatorEntity[ParcelHubCoordinator], EventEntity):
     """Fires once per shipment status change."""
 
     _attr_has_entity_name = True
@@ -51,7 +51,7 @@ class _ShipmentEvent(CoordinatorEntity[PaketZentraleCoordinator], EventEntity):
     _attr_event_types = EVENT_TYPES
 
     def __init__(
-        self, coordinator: PaketZentraleCoordinator, entry: ConfigEntry
+        self, coordinator: ParcelHubCoordinator, entry: ConfigEntry
     ) -> None:
         super().__init__(coordinator)
         self._entry = entry

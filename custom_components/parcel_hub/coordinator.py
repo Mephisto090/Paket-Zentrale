@@ -1,4 +1,4 @@
-"""Data coordinator for Paket-Zentrale."""
+"""Data coordinator for Parcel Hub."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from .providers.base import ProviderAuthError, ProviderError, ProviderUnavailabl
 LOGGER = logging.getLogger(__name__)
 
 
-class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
+class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
     """Coordinate one provider account and its persistent register."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -91,7 +91,7 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
         """Write safe coordinator progress details when debug is enabled."""
         if self.debug_logging:
             LOGGER.warning(
-                "Paket-Zentrale debug: provider=%s event=%s details=%s",
+                "Parcel Hub debug: provider=%s event=%s details=%s",
                 self.provider_name,
                 event,
                 details,

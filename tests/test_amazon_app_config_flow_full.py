@@ -4,7 +4,7 @@ Ergänzt ``test_amazon_app_config_flow.py`` (Phase-0-Pfade) um: Fallback-Formula
 bei Fehlern, CVF mit Zustellweg, Nachbarfenster, Abschlussschritt mit Gerätename,
 Browser-Import nur mit Token sowie Reauth von Legacy- und App-Einträgen.
 
-Der echte ``PaketZentraleConfigFlow`` läuft gegen ``FakeHttp`` (kein Netzwerk). Für
+Der echte ``ParcelHubConfigFlow`` läuft gegen ``FakeHttp`` (kein Netzwerk). Für
 den Reauth ersetzt ein kleines ``hass``-Objekt ``config_entries`` (``async_get_entry``,
 ``async_update_entry``). ``FakeHttp`` braucht eine laufende Event-Loop, daher entsteht
 alles innerhalb von ``asyncio.run``.
@@ -22,8 +22,8 @@ import pytest
 import voluptuous as vol
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.paket_zentrale import config_flow as cf
-from custom_components.paket_zentrale.const import (
+from custom_components.parcel_hub import config_flow as cf
+from custom_components.parcel_hub.const import (
     CONF_ACCOUNT_NAME,
     CONF_AMAZON_APP,
     CONF_AMAZON_OTP,
@@ -35,7 +35,7 @@ from custom_components.paket_zentrale.const import (
     CONF_TOKEN,
     CONF_USERNAME,
 )
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
 )
@@ -108,10 +108,10 @@ class _Session:
         return None
 
 
-class _Flow(cf.PaketZentraleConfigFlow):
+class _Flow(cf.ParcelHubConfigFlow):
     """Config-Flow ohne Home-Assistant-Kern."""
 
-    handler = "paket_zentrale"
+    handler = "parcel_hub"
     flow_id = "test-flow"
     existing_entries: list = []
 
@@ -361,7 +361,7 @@ def test_registered_step_shows_device_name_before_creating_entry(monkeypatch):
 
     assert form["type"] is FlowResultType.FORM
     assert form["step_id"] == "amazon_registered"
-    assert form["description_placeholders"]["device_name"] == "Paket-Zentrale"
+    assert form["description_placeholders"]["device_name"] == "Parcel Hub"
     assert again["step_id"] == "amazon_registered"
     assert final["type"] is FlowResultType.CREATE_ENTRY
     assert final["data"][CONF_AUTH_METHOD] == "app"
@@ -377,7 +377,7 @@ def test_registered_step_device_name_contains_account_name_with_several_entries(
     form = asyncio.run(_start(flow, dict(CREDS)))
 
     name = form["description_placeholders"]["device_name"]
-    assert name.startswith("Paket-Zentrale")
+    assert name.startswith("Parcel Hub")
     assert "Test" in name
 
 
@@ -439,7 +439,7 @@ def _app_entry() -> SimpleNamespace:
         registrations={
             "amazon.de": AppRegistration(
                 device_serial="SERIAL-OLD",
-                device_name="Paket-Zentrale Alt",
+                device_name="Parcel Hub Alt",
                 refresh_token=OLD_REFRESH,
             )
         }
@@ -531,7 +531,7 @@ def test_reauth_app_entry_replaces_registration_and_deregisters_old_device(monke
     assert new_refresh != OLD_REFRESH
     requests = _requests(sessions)
     register = next(r for r in requests if _is_post(r, "/auth/register"))
-    assert register[2]["json"]["registration_data"]["device_name"] == "Paket-Zentrale Alt"
+    assert register[2]["json"]["registration_data"]["device_name"] == "Parcel Hub Alt"
     deregisters = [i for i, r in enumerate(requests) if _is_post(r, "/auth/deregister")]
     assert deregisters
     assert min(deregisters) > requests.index(register)

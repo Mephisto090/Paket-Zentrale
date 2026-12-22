@@ -16,14 +16,14 @@ import asyncio
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     REQUEST_TIMEOUT,
     AppAuthClient,
     PendingMfa,
     _AuthCode,
 )
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 EMAIL = "user@example.invalid"
@@ -78,7 +78,7 @@ def test_start_login_happy_path_with_totp_reaches_authcode():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
         return outcome, http
 
     outcome, http = asyncio.run(run())
@@ -108,7 +108,7 @@ def test_start_login_without_secret_returns_pending_mfa_for_manual_otp():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        outcome = await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
         return outcome, http
 
     outcome, http = asyncio.run(run())
@@ -174,7 +174,7 @@ def test_auto_totp_retries_exactly_once_with_adjacent_window_then_rejected():
         http = FakeHttp(handler)
         http_holder.append(http)
         client = AppAuthClient(http, "amazon.de", trace)
-        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -211,7 +211,7 @@ def test_cvf_delivery_path_reaches_authcode_with_two_posts():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        outcome = await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
         assert outcome.pending is not None
         assert outcome.pending.kind == "cvf"
         return await client.submit_otp(outcome.pending, "123456", window="manual")
@@ -248,7 +248,7 @@ def test_device_select_detects_delivery_and_continues():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     outcome = asyncio.run(run())
 
@@ -275,7 +275,7 @@ def test_approval_alert_returns_pending_without_creating_state():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     outcome = asyncio.run(run())
 
@@ -313,7 +313,7 @@ def test_resume_after_approval_sends_get_without_password_and_continues():
     async def run():
         http = FakeHttp(login_handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
         assert outcome.pending is not None
         http.handler = resume_handler
         return await client.resume_after_approval(outcome.pending)
@@ -341,7 +341,7 @@ def test_resume_after_approval_still_pending_reports_again_without_delay():
     async def run():
         http = FakeHttp(login_handler)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
         http.handler = lambda method, url, kwargs: FakeResponse(
             body=APPROVAL_PAGE, url="https://www.amazon.de/ap/signin"
         )
@@ -369,7 +369,7 @@ def test_resume_after_approval_session_lost_returns_no_pending():
     async def run():
         http = FakeHttp(login_handler)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        outcome = await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
         http.handler = lambda method, url, kwargs: FakeResponse(
             body=EMAIL_PAGE, url="https://www.amazon.de/ap/signin"
         )
@@ -396,7 +396,7 @@ def test_captcha_raises_app_auth_failure_without_consuming_credentials():
         http = FakeHttp(handler)
         http_holder.append(http)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -419,7 +419,7 @@ def test_js_wall_raises_app_auth_failure():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -443,7 +443,7 @@ def test_credentials_rejected_on_password_error_page():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -472,7 +472,7 @@ def _run_first_get(response_factory, caplog=None):
         http = FakeHttp(handler)
         holder.append(http)
         client = AppAuthClient(http, "amazon.de", LoginTrace())
-        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure) as exc_info:
         asyncio.run(run())
@@ -551,7 +551,7 @@ def test_signin_get_404_with_usable_form_continues():
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace())
-        return await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        return await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     outcome = asyncio.run(run())
     assert isinstance(outcome.state, _AuthCode)
@@ -567,7 +567,7 @@ def test_signin_get_uses_browser_user_agent_and_reference_oauth_language():
 
     async def run():
         client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace())
-        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+        await client.start_login(EMAIL, PASSWORD, None, "Parcel Hub")
 
     with pytest.raises(AppAuthFailure):
         asyncio.run(run())
@@ -599,7 +599,7 @@ def test_authorization_code_is_never_logged_and_maplanding_is_not_fetched():
     async def run():
         http = FakeHttp(handler)
         client = AppAuthClient(http, "amazon.de", trace)
-        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+        return await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Parcel Hub")
 
     outcome = asyncio.run(run())
 

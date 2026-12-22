@@ -1,4 +1,0 @@
-sync:
-  name: Synchronisieren
-  description: Fordert eine Aktualisierung aller Paket-Zentrale-Konten an.
-  fields: {}

@@ -1,4 +1,7 @@
 # Changelog
+## [Unreleased]
+### Changed
+- **Breaking:** The project was renamed from "Paket-Zentrale" to "Parcel Hub" (German: "Paketzentrale"). The integration domain changed from `paket_zentrale` to `parcel_hub`. Existing config entries, entity IDs, and the stored parcel registry of the old domain are not migrated; remove the old integration and set up Parcel Hub again.
 ## [0.2.1] - 2026-12-22
 
 ### Changed

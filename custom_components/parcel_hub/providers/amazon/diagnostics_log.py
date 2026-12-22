@@ -36,7 +36,7 @@ from .parser import (
     _split_order_cards,
 )
 
-LOGGER = logging.getLogger("custom_components.paket_zentrale.providers.amazon")
+LOGGER = logging.getLogger("custom_components.parcel_hub.providers.amazon")
 
 # Unknown fields are dropped in production. Tests set this to True so that an
 # unknown or ill-typed field raises ``ValueError`` instead.

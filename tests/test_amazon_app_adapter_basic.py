@@ -8,16 +8,16 @@ from __future__ import annotations
 
 import asyncio
 
-from custom_components.paket_zentrale.providers.amazon.app_errors import AppAuthFailure, Reason
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.providers.amazon.app_errors import AppAuthFailure, Reason
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
     CookieRecord,
     ShopCookies,
 )
-from custom_components.paket_zentrale.providers.amazon.app_session import AppAuthAdapter
-from custom_components.paket_zentrale.providers.amazon.auth import AmazonSession
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.app_session import AppAuthAdapter
+from custom_components.parcel_hub.providers.amazon.auth import AmazonSession
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 from fakes import FakeHttp, FakeResponse
 
 REFRESH = "Atnr|refresh-secret-token"
@@ -26,7 +26,7 @@ REFRESH = "Atnr|refresh-secret-token"
 def _state() -> AppState:
     reg = AppRegistration(
         device_serial="SERIAL0123456789ABCDEF",
-        device_name="Paket-Zentrale",
+        device_name="Parcel Hub",
         refresh_token=REFRESH,
     )
     return AppState(registrations={"amazon.de": reg})
@@ -164,7 +164,7 @@ def test_rejection_in_two_consecutive_cycles_is_permanent():
 def test_trace_orders_writes_step_95_line(caplog):
     import logging
 
-    from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LOGGER
+    from custom_components.parcel_hub.providers.amazon.diagnostics_log import LOGGER
 
     caplog.set_level(logging.DEBUG, logger=LOGGER.name)
     adapter = _adapter()

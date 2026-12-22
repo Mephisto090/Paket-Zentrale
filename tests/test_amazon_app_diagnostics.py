@@ -9,15 +9,15 @@ from types import SimpleNamespace
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from custom_components.paket_zentrale.const import DOMAIN
-from custom_components.paket_zentrale.diagnostics import async_get_config_entry_diagnostics
-from custom_components.paket_zentrale.providers.amazon.app_models import (
+from custom_components.parcel_hub.const import DOMAIN
+from custom_components.parcel_hub.diagnostics import async_get_config_entry_diagnostics
+from custom_components.parcel_hub.providers.amazon.app_models import (
     AppRegistration,
     AppState,
     CookieRecord,
     ShopCookies,
 )
-from custom_components.paket_zentrale.providers.amazon.diagnostics_log import LoginTrace
+from custom_components.parcel_hub.providers.amazon.diagnostics_log import LoginTrace
 
 _UPPER = st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ", min_size=10, max_size=24)
 _LOWER = st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=8, max_size=20)
@@ -41,7 +41,7 @@ def _scenarios(draw):
     for store in stores:
         registrations[store] = AppRegistration(
             device_serial=secret("QZXSERIAL"),
-            device_name="Paket-Zentrale",
+            device_name="Parcel Hub",
             refresh_token=secret("Atnr|QZXREFRESH"),
             access_token=secret("Atna|QZXACCESS"),
             access_expires_at=draw(_times),

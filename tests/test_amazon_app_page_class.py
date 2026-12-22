@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.paket_zentrale.providers.amazon.app_auth import (
+from custom_components.parcel_hub.providers.amazon.app_auth import (
     PageClass,
     classify_login_page,
 )
