@@ -278,39 +278,16 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self._show_amazon_otp_form(
                     errors={"base": "amazon_otp_required"}
                 )
-            if reauth:
-                return self._show_amazon_reauth_form(
-                    errors={"base": "amazon_login_failed"}
-                )
-            return self.async_show_form(
-                step_id="credentials",
-                data_schema=vol.Schema(
-                    {
-                        vol.Optional(CONF_USERNAME, default=data.get(CONF_USERNAME, "")): str,
-                        vol.Optional(CONF_PASSWORD, default=""): vol.All(
-                            str, vol.Length(max=512)
-                        ),
-                        vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(
-                            str, vol.Length(max=128)
-                        ),
-                        vol.Optional(CONF_AMAZON_STORES, default=data.get(CONF_AMAZON_STORES, "amazon.de")): vol.All(
-                            str, vol.Length(max=256)
-                        ),
-                    }
-                ),
-                errors={"base": "amazon_login_failed"},
+            return self._show_amazon_login_error(
+                data, reauth, self._amazon_error_key(auth, err)
             )
-        except ProviderUnavailable:
+        except ProviderUnavailable as err:
             self._amazon_challenge = getattr(auth, "auth_challenge", "Amazon verification")
-            if reauth:
-                return self._show_amazon_reauth_form(
-                    errors={"base": "amazon_login_failed"}
-                )
-            return self.async_show_form(
-                step_id="credentials",
-                data_schema=vol.Schema({}),
-                errors={"base": "amazon_login_failed"},
+            return self._show_amazon_login_error(
+                data, reauth, self._amazon_error_key(auth, err)
             )
+        except (aiohttp.ClientError, TimeoutError):
+            return self._show_amazon_login_error(data, reauth, "amazon_unavailable")
 
         data[CONF_TOKEN] = json.dumps(session.as_dict())
         data.pop(CONF_AMAZON_OTP, None)
@@ -319,6 +296,50 @@ class PaketZentraleConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self.hass.config_entries.async_update_entry(self._reauth_entry, data=data)
             return self.async_abort(reason="reauth_successful")
         return await self._async_create_entry(data)
+
+    @staticmethod
+    def _amazon_error_key(auth: AmazonAuth, err: Exception) -> str:
+        """Map the secret-free auth stage to a concrete error key."""
+        stage = getattr(auth, "auth_stage", "")
+        if stage == "captcha_required":
+            return "amazon_captcha_required"
+        if stage == "unknown_page":
+            return "amazon_unknown_page"
+        if isinstance(err, ProviderUnavailable):
+            return "amazon_unavailable"
+        return "amazon_credentials_rejected"
+
+    def _show_amazon_login_error(self, data: dict, reauth: bool, error_key: str):
+        """Show the credentials form again with a concrete error."""
+        errors = {"base": error_key}
+        if reauth:
+            return self._show_amazon_reauth_form(errors=errors)
+        return self.async_show_form(
+            step_id="credentials",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_USERNAME, default=data.get(CONF_USERNAME, "")): str,
+                    vol.Optional(CONF_PASSWORD, default=""): vol.All(
+                        str, vol.Length(max=512)
+                    ),
+                    vol.Optional(CONF_TOKEN, default=""): vol.All(
+                        str, vol.Length(max=32768)
+                    ),
+                    vol.Optional(CONF_AMAZON_TOTP_SECRET, default=""): vol.All(
+                        str, vol.Length(max=128)
+                    ),
+                    vol.Optional(
+                        CONF_AMAZON_STORES,
+                        default=data.get(CONF_AMAZON_STORES, "amazon.de"),
+                    ): vol.All(str, vol.Length(max=256)),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "provider": PROVIDER_LABELS[self._provider],
+                "provider_description": self._provider_description(),
+            },
+        )
 
     def _show_amazon_otp_form(self, errors=None):
         """Ask for the one-time password sent by Amazon."""

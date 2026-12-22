@@ -91,70 +91,67 @@ def parse_orders(html: str, store: str, account: str | None = None) -> list[Parc
 
 def detect_auth_challenge(html: str) -> str:
     """Return a safe description of the Amazon challenge shown in HTML."""
-    value = html.casefold()
-    if any(marker in value for marker in ("captcha", "cvf_captcha", "solve this puzzle")):
+    state = detect_auth_state(html)
+    if state == "captcha":
         return "CAPTCHA"
-    if any(marker in value for marker in (
-        "authenticator app", "authentication app", "authenticator",
-        "auth-mfa", "totp", "one-time password app",
-    )):
-        return "authenticator/TOTP code"
-    if any(marker in value for marker in (
-        "sms", "text message", "texted", "mobile phone", "telefon",
-        "e-mail", "email", "email address",
-    )):
-        return "SMS/e-mail verification code"
-    if any(marker in value for marker in (
-        "verification code", "verification-code", "security code",
-        "bestätigungscode", "sicherheitscode", "einmalpasswort",
-        "one-time password", "einmalcode",
-    )):
+    if state == "otp_required":
+        value = html.casefold()
+        if "auth-mfa" in value or "otpcode" in value:
+            return "authenticator/TOTP code"
         return "verification code"
-    if "auth-workflow" in value or "/ap/signin" in value:
+    if state == "login_required":
         return "Amazon sign-in"
     return "Amazon verification"
+
 
 def detect_auth_state(html: str) -> str | None:
     """Classify Amazon auth pages without treating normal order pages as login pages."""
     value = html.casefold()
+    # (1) Eindeutiger Erfolgsmarker hat Vorrang vor allem anderen.
+    if "js-yo-main-content" in value:
+        return None
+    # (2) CAPTCHA nur bei spezifischen Markern bzw. Rätseltexten.
     if any(
         marker in value
         for marker in (
-            "captcha", "cvf_captcha", "löse das rätsel", "solve this puzzle",
+            "captcha-placeholder", "validatecaptcha", "cvf_captcha",
+            "captcha image", "löse das rätsel", "solve this puzzle",
         )
     ):
         return "captcha"
-    otp_markers = (
-        "auth-mfa", "auth-mfa-otpcode", "auth-mfa-otp", "otpcode",
-        "verification-code", "verification code", "verification required",
-        "bestätigungscode", "sicherheitscode", "einmalpasswort",
-        "einmalcode", "einmal-k code", "one-time password", "one time password",
-        "two-step verification", "2-step verification",
-        "2-schritt-verifizierung", "zweistufige verifizierung",
-        "transactionapproval", "verify your identity", "confirm your identity",
-    )
-    if any(marker in value for marker in otp_markers):
+    # (3) Verifizierung: strukturelle Marker (Formular/Eingabe), danach
+    # eindeutige Verifizierungsbegriffe.
+    if re.search(
+        r'<(?:input|form|div)[^>]+(?:name|id|class|action)=["\'][^"\']*'
+        r'(?:auth-mfa|otpcode|/ap/cvf|cvf-)',
+        value,
+        re.I,
+    ):
         return "otp_required"
-    # Amazon has several regional MFA templates that expose only an input
-    # field and no stable text marker. Treat a verification/code field on an
-    # authentication page as an OTP challenge, but do not classify normal
-    # order pages as MFA.
+    if any(
+        marker in value
+        for marker in (
+            "one-time password", "one time password", "einmalpasswort",
+            "bestätigungscode", "sicherheitscode", "einmalcode",
+            "two-step verification", "2-step verification",
+            "2-schritt-verifizierung", "zweistufige verifizierung",
+        )
+    ):
+        return "otp_required"
     if "ap/signin" in value or "auth-workflow" in value:
         if re.search(
             r'<(?:input|form)[^>]+(?:name|id)=["\'][^"\']*'
-            r'(?:otp|verification|security.?code|auth-mfa|transactionapproval)',
+            r'(?:otp|verification|security.?code|transactionapproval)',
             value,
             re.I,
         ):
             return "otp_required"
-    # Amazon's order page uses this marker when the session has been
-    # redirected into the authentication workflow. It is not necessarily
-    # accompanied by the classic /ap/signin form.
-    if "auth-workflow" in value or ("ap/signin" in value and "order-card" not in value):
+    # (4) Anmeldung: auth-workflow oder Anmeldeformular.
+    if "auth-workflow" in value:
         return "login_required"
     if re.search(
         r'<(?:form|input)[^>]+(?:action=["\'][^"\']*/ap/signin|'
-        r'id=["\'](?:ap_signin|sign-in|signin)[^"\']*|'
+        r'(?:id|name)=["\'](?:signin|ap_signin|sign-in)[^"\']*|'
         r'name=["\'](?:password|email|sign-in)[^"\']*)',
         value,
         re.I,

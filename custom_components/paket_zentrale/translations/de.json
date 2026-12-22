@@ -85,7 +85,11 @@
       "amazon_otp_required": "Amazon hat ein Einmalkennwort gesendet. Gib den neuesten Code ein, um die Anmeldung fortzusetzen.",
       "No code received - restart login": "Amazon hat keinen Code zugestellt. Starte die Anmeldung erneut, um einen neuen Code anzufordern.",
       "amazon_otp_missing": "Gib das Amazon-Einmalkennwort ein. Ohne diesen Code kann die Anmeldung nicht abgeschlossen werden.",
-      "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut."
+      "amazon_login_failed": "Die Amazon-Anmeldung konnte nicht abgeschlossen werden. Prüfe die Zugangsdaten und versuche es erneut.",
+      "amazon_captcha_required": "Amazon verlangt ein CAPTCHA. Melde dich zuerst manuell in einem Browser bei Amazon an und löse es, dann versuche es erneut.",
+      "amazon_credentials_rejected": "Amazon hat die Zugangsdaten nicht akzeptiert. Prüfe E-Mail-Adresse und Passwort und versuche es erneut.",
+      "amazon_unavailable": "Amazon ist derzeit nicht erreichbar oder hat einen Fehler gemeldet. Versuche es später erneut.",
+      "amazon_unknown_page": "Amazon hat eine unerwartete Seite geliefert. Melde dich in einem Browser bei Amazon an, bestätige eventuelle Hinweise und versuche es erneut."
     }
   },
   "options": {

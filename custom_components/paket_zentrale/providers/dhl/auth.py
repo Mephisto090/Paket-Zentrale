@@ -5,14 +5,17 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import secrets
 import time
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from aiohttp import ClientResponseError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
 
 from ..base import ProviderAuthError, ProviderUnavailable
+
+_LOGGER = logging.getLogger(__name__)
 
 TOKEN_URL = "https://login.dhl.de/af5f9bb6-27ad-4af4-9445-008e7a5cddb8/login/token"
 REDIRECT_URI = "dhllogin://de.deutschepost.dhl/login"
@@ -208,18 +211,66 @@ class DHLAuth:
         headers["Authorization"] = "Basic " + base64.b64encode(
             f"{client_id}:{secret}".encode()
         ).decode()
+        _LOGGER.debug(
+            "DHL refresh start: token_present=%s refresh_token_present=%s "
+            "expires_at_in_past=%s",
+            bool(self.session.access_token),
+            bool(self.session.refresh_token),
+            bool(self.session.expires_at and self.session.expires_at <= time.time()),
+        )
         try:
             async with http.post(TOKEN_URL, data=data, headers=headers) as response:
-                if response.status in (400, 401, 403):
-                    raise ProviderAuthError(
-                        "DHL session expired; re-authentication required"
+                status = response.status
+                if status in (400, 401, 403):
+                    oauth_error = await self._async_oauth_error(response)
+                    _LOGGER.debug(
+                        "DHL refresh rejected: refresh_status=%s oauth_error=%s",
+                        status,
+                        oauth_error,
+                    )
+                    if oauth_error == "invalid_grant":
+                        raise ProviderAuthError(
+                            "DHL session expired; re-authentication required"
+                        )
+                    # Ohne eindeutiges invalid_grant bleibt die Ursache offen
+                    # (siehe Hypothese H1); Sitzung nicht verwerfen.
+                    raise ProviderUnavailable(
+                        "DHL token refresh was rejected without invalid_grant"
                     )
                 response.raise_for_status()
                 payload = await response.json(content_type=None)
-        except ClientResponseError as err:
+        except (ClientError, TimeoutError) as err:
+            _LOGGER.debug(
+                "DHL refresh failed: error_class=%s refresh_status=%s",
+                type(err).__name__,
+                getattr(err, "status", None),
+            )
             raise ProviderUnavailable(
                 "DHL token refresh is currently unavailable"
             ) from err
         renewed = DHLSession.from_value(payload)
+        id_token_in_response = bool(renewed.id_token)
+        refresh_token_rotated = bool(
+            renewed.refresh_token and renewed.refresh_token != self.session.refresh_token
+        )
         renewed.refresh_token = renewed.refresh_token or self.session.refresh_token
+        renewed.id_token = renewed.id_token or self.session.id_token
+        _LOGGER.debug(
+            "DHL refresh ok: refresh_status=%s id_token_in_response=%s "
+            "refresh_token_rotated=%s",
+            status,
+            id_token_in_response,
+            refresh_token_rotated,
+        )
         return renewed
+
+    @staticmethod
+    async def _async_oauth_error(response) -> str | None:
+        """Return the OAuth error code of a response without logging any body."""
+        try:
+            payload = await response.json(content_type=None)
+        except Exception:  # noqa: BLE001 - body may be empty or not JSON
+            return None
+        if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+            return payload["error"]
+        return None

@@ -120,6 +120,9 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
                 stage=self.provider_auth_stage,
                 exception=type(err).__name__,
             )
+            if self.provider_name == "dhl":
+                # Transiente DHL-Fehler: kein Reauth, Sitzung bleibt erhalten.
+                raise UpdateFailed(str(err)) from err
             return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
             self._capture_provider_auth_stage()
@@ -183,10 +186,17 @@ class PaketZentraleCoordinator(DataUpdateCoordinator[list[dict]]):
             return
         if not session_data:
             return
+        is_dhl = self.provider_name == "dhl"
+        if is_dhl and not (
+            session_data.get("access_token") or session_data.get("refresh_token")
+        ):
+            # Eine leere Sitzung darf die gespeicherte nie überschreiben (D6).
+            return
         data = dict(self.entry.data)
         data.pop(CONF_AMAZON_OTP, None)
         data[CONF_TOKEN] = json.dumps(session_data)
-        if self.provider_name == "dhl":
+        if is_dhl and session_data.get("access_token"):
+            # Login-Code und Verifier erst nach erfolgreich gespeicherter Sitzung entfernen.
             data.pop(CONF_DHL_LOGIN_CODE, None)
             data.pop("dhl_code_verifier", None)
         self.hass.config_entries.async_update_entry(self.entry, data=data)

@@ -10,11 +10,13 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
-from aiohttp import ClientResponseError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
+from yarl import URL
 
 from ..base import ProviderAuthError, ProviderUnavailable
 from .parser import detect_auth_challenge, detect_auth_state
@@ -105,29 +107,96 @@ _AMAZON_UA = (
 
 
 
+_NON_FIELD_TYPES = {"submit", "button", "image", "reset", "file"}
+_SUCCESS_MARKER = "js-yo-main-content"
+_OTP_KEYS = {"otp", "otpcode", "code", "verificationcode", "auth-mfa-otpcode"}
+
+
+@dataclass(slots=True)
+class _Form:
+    name: str
+    id: str
+    action: str | None
+    # field name -> (input type, value); only inputs carrying a value attribute
+    # or being text-like are kept in `fields`/`inputs`.
+    inputs: dict[str, tuple[str, str]]
+    fields: dict[str, str]
+
+    def has_input_type(self, *types: str) -> bool:
+        return any(kind in types for kind, _value in self.inputs.values())
+
+
 class _FormParser(HTMLParser):
+    """Collect every form with its inputs (like the ioBroker reference)."""
+
     def __init__(self) -> None:
         super().__init__()
-        self.action: str | None = None
-        self.hidden: dict[str, str] = {}
-        self.inputs: dict[str, tuple[str, str]] = {}
+        self.forms: list[_Form] = []
+        self._current: _Form | None = None
 
     def handle_starttag(self, tag: str, attrs) -> None:
-        values = dict(attrs)
-        if tag == "form" and self.action is None and values.get("action"):
-            self.action = values["action"]
-        if tag == "input" and values.get("name"):
+        values = {key: (val if val is not None else "") for key, val in attrs}
+        if tag == "form":
+            self._current = _Form(
+                name=values.get("name", ""),
+                id=values.get("id", ""),
+                action=values.get("action") or None,
+                inputs={},
+                fields={},
+            )
+            self.forms.append(self._current)
+        elif tag == "input" and self._current is not None and values.get("name"):
             name = values["name"]
             input_type = values.get("type", "text").casefold()
+            if input_type in _NON_FIELD_TYPES:
+                return
             value = values.get("value", "")
-            self.inputs[name] = (input_type, value)
-            if input_type == "hidden":
-                self.hidden[name] = value
+            self._current.inputs[name] = (input_type, value)
+            if "value" in values:
+                self._current.fields[name] = value
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "form":
+            self._current = None
+
+    @staticmethod
+    def parse(html: str) -> list[_Form]:
+        parser = _FormParser()
+        parser.feed(html)
+        parser.close()
+        return parser.forms
+
+
+def _select_form(forms: list[_Form]) -> _Form | None:
+    """Prefer `signIn`, then a form with email/password input, then first with action."""
+    for form in forms:
+        if form.name == "signIn" or form.id == "signIn":
+            return form
+    for form in forms:
+        if form.has_input_type("password", "email") or any(
+            key.casefold() in {"email", "password"} for key in form.inputs
+        ):
+            return form
+    for form in forms:
+        if form.action:
+            return form
+    return forms[0] if forms else None
+
+
+def _is_success_page(html: str) -> bool:
+    return _SUCCESS_MARKER in html.casefold()
 
 
 @dataclass(slots=True)
 class AmazonSession:
+    """Amazon cookies by name, with optional domain/path/secure metadata.
+
+    The legacy format is a flat ``{name: value}`` mapping. It is still read
+    and, as long as no metadata is known, also written unchanged.
+    """
+
     cookies: dict[str, str]
+    meta: dict[str, dict[str, object]] = field(default_factory=dict)
 
     @classmethod
     def from_value(cls, value: str | dict | None) -> "AmazonSession":
@@ -141,27 +210,85 @@ class AmazonSession:
         if not isinstance(value, dict):
             raise ProviderAuthError("Amazon session has an invalid format")
         cookies = value.get("cookies", value)
+        meta: dict[str, dict[str, object]] = {}
         if isinstance(cookies, list):
-            cookies = {
-                item.get("name"): item.get("value")
-                for item in cookies
-                if isinstance(item, dict)
-            }
+            flat: dict[str, object] = {}
+            for item in cookies:
+                if not isinstance(item, dict) or not item.get("name"):
+                    continue
+                name = str(item["name"])
+                flat[name] = item.get("value")
+                if item.get("domain") or item.get("path") or item.get("secure"):
+                    meta[name] = {
+                        "domain": str(item.get("domain") or ""),
+                        "path": str(item.get("path") or "/"),
+                        "secure": bool(item.get("secure", False)),
+                    }
+            cookies = flat
         if not isinstance(cookies, dict):
             raise ProviderAuthError("Amazon cookies have an invalid format")
-        return cls(
-            {
-                str(key): str(item)
-                for key, item in cookies.items()
-                if key and item is not None
+        clean = {
+            str(key): str(item)
+            for key, item in cookies.items()
+            if key and item is not None
+        }
+        return cls(clean, {name: m for name, m in meta.items() if name in clean})
+
+    @classmethod
+    def from_jar(cls, jar, base: str) -> "AmazonSession":
+        """Build a session with full cookie attributes from a cookie jar."""
+        host = urlsplit(base).hostname or ""
+        cookies: dict[str, str] = {}
+        meta: dict[str, dict[str, object]] = {}
+        for name, morsel in jar.filter_cookies(URL(base)).items():
+            cookies[name] = morsel.value
+            meta[name] = {
+                "domain": morsel["domain"] or host,
+                "path": morsel["path"] or "/",
+                "secure": bool(morsel["secure"]),
             }
-        )
+        return cls(cookies, meta)
+
+    def apply_to_jar(self, jar, base: str) -> None:
+        """Load the stored cookies into a ClientSession cookie jar."""
+        url = URL(base)
+        for name, value in self.cookies.items():
+            info = self.meta.get(name, {})
+            cookie: SimpleCookie = SimpleCookie()
+            try:
+                cookie[name] = value
+                cookie[name]["path"] = str(info.get("path") or "/")
+                if info.get("domain"):
+                    cookie[name]["domain"] = str(info["domain"])
+                if info.get("secure"):
+                    cookie[name]["secure"] = True
+            except CookieError:
+                continue
+            jar.update_cookies(cookie, url)
+
+    def merge(self, other: "AmazonSession") -> None:
+        """Take over new or rotated cookies from another session."""
+        self.cookies.update(other.cookies)
+        self.meta.update(other.meta)
 
     def header(self) -> str:
         return "; ".join(f"{key}={value}" for key, value in self.cookies.items())
 
-    def as_dict(self) -> dict[str, dict[str, str]]:
-        return {"cookies": dict(self.cookies)}
+    def as_dict(self) -> dict[str, object]:
+        if not self.meta:
+            return {"cookies": dict(self.cookies)}
+        return {
+            "cookies": [
+                {
+                    "name": name,
+                    "value": value,
+                    "domain": str(self.meta.get(name, {}).get("domain", "")),
+                    "path": str(self.meta.get(name, {}).get("path", "/")),
+                    "secure": bool(self.meta.get(name, {}).get("secure", False)),
+                }
+                for name, value in self.cookies.items()
+            ]
+        }
 
 
 class AmazonAuth:
@@ -257,10 +384,10 @@ class AmazonAuth:
 
     @staticmethod
     def _form(html: str, fallback: str) -> tuple[str, dict[str, str]]:
-        parser = _FormParser()
-        parser.feed(html)
-        action = urljoin(fallback, parser.action or "/ap/signin")
-        return action, dict(parser.hidden)
+        form = _select_form(_FormParser.parse(html))
+        if form is None:
+            return urljoin(fallback, "/ap/signin"), {}
+        return urljoin(fallback, form.action or "/ap/signin"), dict(form.fields)
 
     @staticmethod
     def _is_two_step(html: str) -> bool:
@@ -280,15 +407,28 @@ class AmazonAuth:
                 f"{key}={value}" for key, value in cookies.items()
             )
         self._trace_form("form_request", url, form)
-        async with http.post(
-            url,
-            data=form,
-            headers=headers,
-        ) as response:
-            response.raise_for_status()
-            html = await response.text()
-            self._trace_http("form_response", response, html)
-            return html, str(response.url)
+        try:
+            async with http.post(
+                url,
+                data=form,
+                headers=headers,
+            ) as response:
+                response.raise_for_status()
+                html = await response.text()
+                self._trace_http("form_response", response, html)
+                return html, str(response.url)
+        except ClientResponseError as err:
+            self.auth_stage = "provider_unavailable"
+            status = f" HTTP {err.status}" if err.status else ""
+            raise ProviderUnavailable(
+                f"Amazon sign-in is currently unavailable{status}"
+            ) from err
+        except (ClientError, TimeoutError) as err:
+            self.auth_stage = "provider_unavailable"
+            self._trace("network_error", exception=type(err).__name__)
+            raise ProviderUnavailable(
+                "Amazon sign-in is currently unavailable"
+            ) from err
 
     @staticmethod
     def _cookies(http: ClientSession, base: str) -> dict[str, str]:
@@ -298,49 +438,63 @@ class AmazonAuth:
 
     @staticmethod
     def _prepare_otp_form(html: str, response_url: str) -> tuple[dict[str, str], str]:
-        parser = _FormParser()
-        parser.feed(html)
-        verify_url = urljoin(response_url, parser.action or "/ap/signin")
-        verify_form = dict(parser.hidden)
+        """Build the verification form for the detected variant (MFA or CVF)."""
+        forms = _FormParser.parse(html)
+
+        def is_mfa(form: _Form) -> bool:
+            return (
+                "auth-mfa" in form.id.casefold()
+                or "auth-mfa" in form.name.casefold()
+                or any(key.casefold() in {"otpcode", "auth-mfa-otpcode"} for key in form.inputs)
+            )
+
+        def is_cvf(form: _Form) -> bool:
+            return "/ap/cvf" in (form.action or "").casefold() or any(
+                key.casefold() == "code" for key in form.inputs
+            )
+
+        mfa = next((f for f in forms if is_mfa(f)), None)
+        cvf = None if mfa else next((f for f in forms if is_cvf(f)), None)
+        if mfa is not None:
+            verify_form = dict(mfa.fields)
+            verify_form.pop("undefined", None)
+            verify_form["otpCode"] = ""
+            verify_form["rememberDevice"] = "true"
+            verify_form.setdefault("deviceId", "")
+            return verify_form, urljoin(response_url, mfa.action or "/ap/signin")
+        if cvf is not None:
+            verify_form = dict(cvf.fields)
+            verify_form.pop("undefined", None)
+            verify_form["code"] = ""
+            verify_form["action"] = "code"
+            action = cvf.action or "/ap/cvf/verify"
+            return verify_form, urljoin(response_url, action)
+        # Unknown variant: use the selected form and its own OTP-like fields.
+        form = _select_form(forms)
+        verify_form = dict(form.fields) if form else {}
         verify_form.pop("undefined", None)
         otp_fields = [
             name
-            for name, (input_type, _value) in parser.inputs.items()
-            if input_type in {"text", "tel", "number"} and any(
-                marker in name.casefold()
-                for marker in ("otp", "code", "verification", "auth-mfa")
-            )
+            for name, (input_type, _value) in (form.inputs.items() if form else [])
+            if input_type in {"text", "tel", "number"}
+            and any(m in name.casefold() for m in ("otp", "code", "verification"))
         ]
-        for field in otp_fields:
+        for field in otp_fields or ["code"]:
             verify_form[field] = ""
-        verify_form.update(
-            {
-                "action": "code",
-                "code": "",
-                "otpCode": "",
-                "auth-mfa-otpcode": "",
-                "rememberDevice": "true",
-            }
-        )
-        return verify_form, verify_url
+        if not otp_fields:
+            verify_form["action"] = "code"
+        action = (form.action if form else None) or "/ap/cvf/verify"
+        return verify_form, urljoin(response_url, action)
 
     async def async_submit_pending_otp(self, http: ClientSession, otp: str) -> AmazonSession:
         if not self._pending_otp:
             raise ProviderAuthError("Amazon OTP session is no longer available")
         pending = self._pending_otp
         form = dict(pending["form"])
+        # Fill only the code fields of the detected variant.
         for key in list(form):
-            if key.casefold() in {"otp", "otpcode", "code", "verificationcode", "auth-mfa-otpcode"}:
+            if key.casefold() in _OTP_KEYS:
                 form[key] = otp
-        form.update(
-            {
-                "action": "code",
-                "code": otp,
-                "otpCode": otp,
-                "auth-mfa-otpcode": otp,
-                "rememberDevice": "true",
-            }
-        )
         self.auth_stage = "otp_submitted"
         self._trace("otp_submitted")
         html, _ = await self._post_form(
@@ -359,12 +513,15 @@ class AmazonAuth:
         if state in {"otp_required", "login_required"}:
             self.auth_stage = "otp_rejected"
             raise ProviderAuthError("Amazon OTP was not accepted")
+        if not _is_success_page(html):
+            self.auth_stage = "unknown_page"
+            raise ProviderAuthError("Amazon returned an unrecognized page after OTP")
         cookies = self._cookies(http, pending["base"])
         if not cookies:
             raise ProviderAuthError("Amazon sign-in returned no session")
         self._pending_otp = None
         self._trace("session_cookie_received", cookie_count=len(cookies))
-        self.session = AmazonSession(cookies)
+        self.session = AmazonSession.from_jar(http.cookie_jar, pending["base"])
         self.auth_stage = "session_created"
         self._trace("session_created")
         return self.session
@@ -555,15 +712,17 @@ class AmazonAuth:
                 self.auth_stage = "login_rejected"
                 raise ProviderAuthError("Amazon sign-in was not accepted")
 
-            cookies = {}
-            jar = http.cookie_jar.filter_cookies(base)
-            for name, cookie in jar.items():
-                cookies[name] = cookie.value
+            if not _is_success_page(html):
+                self.auth_stage = "unknown_page"
+                raise ProviderAuthError(
+                    "Amazon returned an unrecognized page after sign-in"
+                )
+            cookies = self._cookies(http, base)
             if not cookies:
                 raise ProviderAuthError("Amazon sign-in returned no session")
 
             self._trace("session_cookie_received", cookie_count=len(cookies))
-            self.session = AmazonSession(cookies)
+            self.session = AmazonSession.from_jar(http.cookie_jar, base)
             self.auth_stage = "session_created"
             self._trace("session_created")
             return self.session
@@ -576,3 +735,7 @@ class AmazonAuth:
             raise ProviderUnavailable(
                 f"Amazon sign-in is currently unavailable{status}"
             ) from err
+        except (ClientError, TimeoutError) as err:
+            self._trace("network_error", exception=type(err).__name__)
+            self.auth_stage = "provider_unavailable"
+            raise ProviderUnavailable("Amazon sign-in is currently unavailable") from err

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from aiohttp import ClientResponseError, ClientSession
+from aiohttp import ClientError, ClientResponseError, ClientSession
 from urllib.parse import urlsplit
 
 from ...models import Parcel
 from ..base import ProviderAuthError, ProviderUnavailable
-from .auth import AmazonAuth, AmazonSession
+from .auth import AmazonAuth, AmazonSession, _amazon_base_url
 from .parser import detect_auth_state, parse_orders
 
 LOGGER = logging.getLogger(__name__)
@@ -22,29 +22,53 @@ class AmazonClient:
         self.stores = stores
         self.account = account
 
+    async def _async_get_orders(
+        self, http: ClientSession, store: str, base: str, label: str
+    ) -> str:
+        """Request the order history and return its HTML.
+
+        Shared by the first and the retry request. Cookies come from the
+        cookie jar of ``http``; the headers include the browser User-Agent.
+        """
+        headers = self.auth._headers(base)
+        async with http.get(f"https://{store}{ORDER_HISTORY}", headers=headers) as response:
+            if response.status in (401, 403):
+                raise ProviderAuthError(f"Amazon-{store}-Sitzung ist abgelaufen")
+            response.raise_for_status()
+            html = await response.text()
+        if self.auth.debug:
+            LOGGER.warning(
+                "Amazon debug: %s store=%s status=%s path=%s body_chars=%s",
+                label,
+                store,
+                response.status,
+                urlsplit(str(response.url)).path,
+                len(html),
+            )
+        return html
+
+    def _raise_for_state(self, state: str | None, store: str) -> None:
+        if state == "captcha":
+            raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
+        if state == "otp_required":
+            self.auth.auth_stage = "otp_requested"
+            raise ProviderAuthError(f"Amazon-{store}: OTP/Verifizierung erforderlich")
+        if state == "login_required":
+            raise ProviderAuthError(
+                f"Amazon-{store}: erneute Anmeldung erforderlich "
+                f"(auth_stage={self.auth.auth_stage})"
+            )
+
     async def async_fetch(self, http: ClientSession, otp: str | None = None) -> list[Parcel]:
         result: list[Parcel] = []
         for store in self.stores:
             if self.auth.debug:
                 LOGGER.warning("Amazon debug: fetch_started store=%s", store)
+            base = _amazon_base_url(store)
             session = await self.auth.async_ensure_session(http, store, otp=otp)
-            headers = {"Accept": "text/html", "Accept-Language": "de-DE,de;q=0.9"}
-            if session.header():
-                headers["Cookie"] = session.header()
+            session.apply_to_jar(http.cookie_jar, base)
             try:
-                async with http.get(f"https://{store}{ORDER_HISTORY}", headers=headers) as response:
-                    if response.status in (401, 403):
-                        raise ProviderAuthError(f"Amazon-{store}-Sitzung ist abgelaufen")
-                    response.raise_for_status()
-                    html = await response.text()
-                if self.auth.debug:
-                    LOGGER.warning(
-                        "Amazon debug: order_history_response store=%s status=%s path=%s body_chars=%s",
-                        store,
-                        response.status,
-                        urlsplit(str(response.url)).path,
-                        len(html),
-                    )
+                html = await self._async_get_orders(http, store, base, "order_history_response")
                 state = detect_auth_state(html)
                 if self.auth.debug:
                     LOGGER.warning(
@@ -61,41 +85,15 @@ class AmazonClient:
                     if self.auth.debug:
                         LOGGER.warning("Amazon debug: session_expired_retry store=%s", store)
                     self.auth.session = AmazonSession({})
-                    session = await self.auth.async_ensure_session(
-                        http, store, otp=otp
+                    http.cookie_jar.clear()
+                    session = await self.auth.async_ensure_session(http, store, otp=otp)
+                    session.apply_to_jar(http.cookie_jar, base)
+                    html = await self._async_get_orders(
+                        http, store, base, "retry_order_history_response"
                     )
-                    if session.header():
-                        headers["Cookie"] = session.header()
-                    async with http.get(
-                        f"https://{store}{ORDER_HISTORY}", headers=headers
-                    ) as retry_response:
-                        if retry_response.status in (401, 403):
-                            raise ProviderAuthError(
-                                f"Amazon-{store}-Sitzung ist abgelaufen"
-                            )
-                        retry_response.raise_for_status()
-                        html = await retry_response.text()
-                    if self.auth.debug:
-                        LOGGER.warning(
-                            "Amazon debug: retry_order_history_response store=%s status=%s path=%s body_chars=%s",
-                            store,
-                            retry_response.status,
-                            urlsplit(str(retry_response.url)).path,
-                            len(html),
-                        )
-                    state = detect_auth_state(html)
-                    if state == "captcha":
-                        raise ProviderUnavailable(f"Amazon-{store}: Captcha erkannt")
-                    if state == "otp_required":
-                        self.auth.auth_stage = "otp_requested"
-                        raise ProviderAuthError(
-                            f"Amazon-{store}: OTP/Verifizierung erforderlich"
-                        )
-                    if state == "login_required":
-                        raise ProviderAuthError(
-                            f"Amazon-{store}: erneute Anmeldung erforderlich "
-                            f"(auth_stage={self.auth.auth_stage})"
-                        )
+                    self._raise_for_state(detect_auth_state(html), store)
+                # Take over cookies rotated by Amazon; the coordinator persists them.
+                self.auth.session.merge(AmazonSession.from_jar(http.cookie_jar, base))
                 result.extend(parse_orders(html, store, self.account))
             except (ProviderAuthError, ProviderUnavailable) as err:
                 if self.auth.debug:
@@ -106,13 +104,13 @@ class AmazonClient:
                         self.auth.auth_stage,
                     )
                 raise
-            except ClientResponseError as err:
+            except (ClientResponseError, ClientError, TimeoutError) as err:
                 if self.auth.debug:
                     LOGGER.warning(
                         "Amazon debug: http_failed store=%s exception=%s status=%s stage=%s",
                         store,
                         type(err).__name__,
-                        err.status,
+                        getattr(err, "status", None),
                         self.auth.auth_stage,
                     )
                 raise ProviderUnavailable(f"Amazon-{store} momentan nicht erreichbar") from err
