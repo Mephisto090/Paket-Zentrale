@@ -48,6 +48,16 @@ DEVICE_TYPE = "A2IVLV5VM2W81"
 DEVICE_MODEL = "iPhone"
 APP_BUNDLE_ID = "com.amazon.echo"
 USER_AGENT = f"AmazonWebView/{APP_NAME}/{APP_VERSION}/iOS/{OS_VERSION}/{DEVICE_MODEL}"
+#: User-Agent of the HTML sign-in steps. The current aioamazondevices sends a
+#: desktop browser agent on every request, including ``/ap/signin``; the app
+#: agent above stays for the API calls (register, token, exchange).
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36 Edg/152.0.0.0"
+)
+#: ``language`` parameter of the OAuth URL. The reference always sends ``en-US``
+#: here; only ``Accept-Language`` follows the shop.
+OAUTH_LANGUAGE = "en-US"
 ASSOC_HANDLE = "amzn_dp_project_dee_ios"
 API_HOST = "api.amazon.com"
 API_BASE_URL = f"https://{API_HOST}"
@@ -170,6 +180,10 @@ class PageClass(str, _enum.Enum):
 
 
 _CODE_PARAM = "openid.oa2.authorization_code"
+_SIGNIN_FORM_PAGES = frozenset({
+    PageClass.EMAIL_FORM, PageClass.PASSWORD_FORM, PageClass.DEVICE_SELECT,
+    PageClass.MFA, PageClass.CVF,
+})
 _MFA_FORM_IDS = frozenset({"auth-mfa-form", "verification-code-form"})
 _ERROR_IDS = frozenset(
     {"auth-error-message-box", "auth-warning-message-box", "ap_error_page_message"}
@@ -403,18 +417,23 @@ def _build_frc() -> str:
 def _build_map_md(serial: str) -> str:
     """Start cookie ``map-md`` (R7): base64 of a JSON with device identity.
 
-    Both reference libraries use ``app_identifier`` and
-    ``device_registration_data`` with the device type/serial; the comment in
-    both sources names the purpose "prevent CAPTCHA in most cases". The
-    value never contains the authorization code, the refresh token or any
-    other credential.
+    Layout as in the current aioamazondevices: ``app_identifier`` with the
+    app version minus its last component (the app drops it) and the bundle
+    id, ``device_registration_data`` with only ``software_version``, base64
+    without padding. The reference names the purpose "prevent CAPTCHA in
+    most cases". The value never contains the authorization code, the
+    refresh token or any other credential.
     """
     payload = {
         "device_user_dictionary": [],
-        "device_registration_data": {"software_version": "1", "device_type": DEVICE_TYPE},
-        "app_identifier": {"app_version": APP_VERSION, "bundle_id": APP_BUNDLE_ID},
+        "device_registration_data": {"software_version": "1"},
+        "app_identifier": {
+            "app_version": APP_VERSION.rsplit(".", 1)[0],
+            "bundle_id": APP_BUNDLE_ID,
+        },
     }
-    return base64.b64encode(json.dumps(payload, separators=(",", ":")).encode("ascii")).decode("ascii")
+    raw = json.dumps(payload, separators=(",", ":")).encode("ascii")
+    return base64.b64encode(raw).rstrip(b"=").decode("ascii")
 
 
 def _start_cookies(serial: str) -> dict[str, str]:
@@ -473,12 +492,20 @@ class AppAuthClient:
         )
         code_verifier = create_code_verifier()
         serial = secrets.token_hex(16).upper()
-        url = build_oauth_url(self.store, serial, code_verifier, self.store.language)
+        url = build_oauth_url(self.store, serial, code_verifier, OAUTH_LANGUAGE)
         headers = self._headers(url, None)
         # Start cookies "frc" and "map-md" (R7): both reference libraries set
         # them on the first sign-in request to prevent a CAPTCHA in most
-        # cases. Never logged (neither contains a credential).
-        headers["Cookie"] = _cookie_header(_start_cookies(serial))
+        # cases. Only the names are ever logged (neither value is a credential).
+        start_cookies = _start_cookies(serial)
+        headers["Cookie"] = _cookie_header(start_cookies)
+        query = parse_qs(urlsplit(url).query)
+        request_diag: dict[str, object] = {
+            "req_headers": sorted(headers),
+            "start_cookies": sorted(start_cookies),
+            "language": (query.get("language") or ["-"])[0],
+            "assoc_handle": (query.get("openid.assoc_handle") or ["-"])[0],
+        }
         try:
             html, final_url, record = await self._request("GET", url, headers=headers)
         except (ClientError, TimeoutError) as err:
@@ -489,8 +516,29 @@ class AppAuthClient:
             )
             raise AppAuthFailure(reason, step=20) from err
         page = classify_login_page(html, final_url)
+        status = record.status
+        # Step 20 is a GET before any POST with credentials: an error page or a
+        # 4xx/5xx without a usable sign-in form can never mean "credentials
+        # rejected". A 404 that still carries the form is accepted (the
+        # reference library tolerates it for /ap/signin as well).
+        if page is PageClass.ERROR_MESSAGE or (
+            status is not None and status >= 400 and page not in _SIGNIN_FORM_PAGES
+        ):
+            reason = classify_response(
+                "login", status if status is not None else 200, record.content_type or "",
+                None, page.value,
+            )
+            if reason is None or reason is Reason.CREDENTIALS_REJECTED:
+                reason = Reason.UNKNOWN_PAGE
+            self.trace.failure(
+                "amazon_login_signin_page", reason, error_key=reason_key(reason),
+                record=record, page=page.value, forms=self._form_ids(html),
+                summary=summarize_html(html, self.trace.secrets), **request_diag,
+            )
+            raise AppAuthFailure(reason, step=20, http_status=status)
         self.trace.http(
             "amazon_login_signin_page", record, page=page.value, forms=self._form_ids(html),
+            **request_diag,
         )
         outcome = await self._handle_page(
             html, final_url, page, code_verifier, serial,
@@ -1344,8 +1392,9 @@ class AppAuthClient:
     def _headers(self, base: str, referer: str | None) -> dict[str, str]:
         headers = {
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Charset": "utf-8",
             "Accept-Language": self.store.language,
-            "User-Agent": USER_AGENT,
+            "User-Agent": BROWSER_USER_AGENT,
         }
         if referer:
             headers["Referer"] = referer

@@ -452,6 +452,113 @@ def test_credentials_rejected_on_password_error_page():
     assert exc_info.value.step == 31
 
 
+SIGNIN_404_PAGE = (
+    '<html><head><title>Page Not Found</title></head><body>'
+    '<div id="ap_error_page_message">Leider gibt es diese Seite nicht.</div></body></html>'
+)
+
+
+def _run_first_get(response_factory, caplog=None):
+    """Run ``start_login`` against a first GET answered by ``response_factory``."""
+
+    def handler(method, url, kwargs):
+        if method == "GET":
+            return response_factory(url)
+        raise AssertionError("no POST may be sent after a failed sign-in GET")
+
+    holder: list[FakeHttp] = []
+
+    async def run():
+        http = FakeHttp(handler)
+        holder.append(http)
+        client = AppAuthClient(http, "amazon.de", LoginTrace())
+        await client.start_login(EMAIL, PASSWORD, TOTP_SECRET, "Paket-Zentrale")
+
+    with pytest.raises(AppAuthFailure) as exc_info:
+        asyncio.run(run())
+    assert not holder[0].posts()
+    return exc_info.value
+
+
+def test_signin_get_404_error_page_is_unknown_page_not_credentials_rejected(caplog):
+    """Live-Befund alpha.1: 404 mit Fehlerseite im Schritt 20 ist nie ``credentials_rejected``."""
+    import logging
+
+    caplog.set_level(logging.DEBUG)
+    failure = _run_first_get(
+        lambda url: FakeResponse(status=404, body=SIGNIN_404_PAGE, url=url)
+    )
+
+    assert failure.reason is Reason.UNKNOWN_PAGE
+    assert failure.error_key == "amazon_unknown_page"
+    assert failure.step == 20
+    assert failure.http_status == 404
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "credentials_rejected" not in text
+    # Diagnose: Seitenzusammenfassung, Header-Namen, Start-Cookies, Sprache, assoc_handle.
+    assert "Page Not Found" in text
+    assert "Leider gibt es diese Seite nicht" in text
+    assert "req_headers=" in text and "User-Agent" in text
+    assert "start_cookies=frc,map-md" in text
+    assert "language=en-US" in text
+    assert "assoc_handle=amzn_dp_project_dee_ios" in text
+
+
+def test_signin_get_200_error_message_page_is_unknown_page():
+    """Auch eine Fehlerseite mit 200 vor jedem POST ist nicht ``credentials_rejected``."""
+    failure = _run_first_get(lambda url: FakeResponse(body=ERROR_PAGE.replace("password", "x"), url=url))
+    assert failure.reason is Reason.UNKNOWN_PAGE
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [(403, Reason.UNAVAILABLE), (429, Reason.RATE_LIMITED), (503, Reason.UNAVAILABLE)],
+)
+def test_signin_get_other_error_status_is_never_credentials_rejected(status, reason):
+    failure = _run_first_get(lambda url: FakeResponse(status=status, body=SIGNIN_404_PAGE, url=url))
+    assert failure.reason is reason
+
+
+def test_signin_get_404_with_usable_form_continues():
+    """Wie in der Referenz: ein 404 auf ``/ap/signin`` mit Anmeldeformular wird akzeptiert."""
+
+    def handler(method, url, kwargs):
+        data = kwargs.get("data") or {}
+        if method == "GET":
+            return FakeResponse(status=404, body=EMAIL_PAGE, url=url)
+        if "email" in data and "password" not in data:
+            return FakeResponse(body=PASSWORD_PAGE, url="https://www.amazon.de/ap/signin")
+        if "password" in data:
+            return FakeResponse(body="", url=REDIRECT_URL)
+        raise AssertionError(f"unexpected post: {data}")
+
+    async def run():
+        client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace())
+        return await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+
+    outcome = asyncio.run(run())
+    assert isinstance(outcome.state, _AuthCode)
+
+
+def test_signin_get_uses_browser_user_agent_and_reference_oauth_language():
+    seen = {}
+
+    def handler(method, url, kwargs):
+        seen["headers"] = kwargs["headers"]
+        seen["url"] = url
+        return FakeResponse(body=CAPTCHA_PAGE, url=url)
+
+    async def run():
+        client = AppAuthClient(FakeHttp(handler), "amazon.de", LoginTrace())
+        await client.start_login(EMAIL, PASSWORD, None, "Paket-Zentrale")
+
+    with pytest.raises(AppAuthFailure):
+        asyncio.run(run())
+    assert seen["headers"]["User-Agent"].startswith("Mozilla/5.0")
+    assert seen["headers"]["Accept-Language"] == "de-DE"
+    assert "language=en-US" in seen["url"]
+
+
 def test_authorization_code_is_never_logged_and_maplanding_is_not_fetched():
     """Der Code steht nie im Log; ``/ap/maplanding`` wird nie abgerufen (Sicherheit, Requirement 8.4)."""
 

@@ -171,7 +171,7 @@ Die Implementierung ist Python mit `pytest` und `hypothesis`, wie im Projekt üb
     - Datei `tests/test_amazon_app_config_flow.py`: Credentials mit TOTP (ein OTP-POST), ohne Secret mit manuellem OTP, ungültiges Secret ohne Request, Freigabehinweis und OK, CAPTCHA und `unknown_page` ohne Eintrag, Abbruch bei fehlender Bestellseite mit Cleanup
     - _Requirements: 1.1, 2.2, 2.4, 2.6, 7.3, 7.5, 7.8, 7.9_
 
-- [ ] 6. Phase-0-Release vorbereiten
+- [x] 6. Phase-0-Release vorbereiten
   - [x] 6.1 Version und Dokumentation der Vorabversion
     - `pytest tests` vollständig ausführen, Version in `manifest.json` auf eine Vorabversion setzen, `CHANGELOG.md` mit Phase-0-Eintrag (Diagnose-Release, Zweck, kein Standard-Release)
     - Kurzer README-Hinweis mit der Logger-Konfiguration für den Live-Versuch (`custom_components.paket_zentrale.providers.amazon: debug`)

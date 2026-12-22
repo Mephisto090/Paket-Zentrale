@@ -57,6 +57,23 @@ def test_classification_is_total_and_only_token_rejected_is_permanent(
 
 
 # Feature: amazon-app-login, Property 9: Fehlerklassifikation ist total und trennt dauerhaft von vorübergehend
+# **Validates: Requirements 7.1, 7.5**
+@settings(max_examples=200, deadline=None)
+@given(
+    contexts_st,
+    st.integers(min_value=400, max_value=599),
+    content_types_st,
+    codes_st,
+    pages_st,
+)
+def test_http_error_status_never_means_credentials_rejected(context, status, ct, code, page):
+    result = classify_response(context, status, ct, code, page)
+    assert result is not Reason.CREDENTIALS_REJECTED
+    if context == "login" and status == 404 and page not in {"captcha", "approval_alert", "js_wall"}:
+        assert result is Reason.UNKNOWN_PAGE
+
+
+# Feature: amazon-app-login, Property 9: Fehlerklassifikation ist total und trennt dauerhaft von vorübergehend
 # **Validates: Requirements 3.4, 5.4, 5.5, 6.1, 6.2, 16.3**
 @settings(max_examples=200, deadline=None)
 @given(

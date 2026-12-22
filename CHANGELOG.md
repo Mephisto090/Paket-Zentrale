@@ -7,6 +7,12 @@
 ### Changed
 - "Active shipments" is no longer a diagnostic entity.
 
+## [0.2.0-alpha.2] - Phase 0 (Diagnose-Release, kein Standard-Release)
+### Fixed
+- Amazon: Die Anmeldeseite (Schritt 20) antwortete im Live-Versuch mit HTTP 404 und einer Fehlerseite. Die Anfrage entspricht jetzt der aktuellen Referenz (aioamazondevices): Browser-User-Agent für die HTML-Schritte, `language=en-US` in der OAuth-URL (`Accept-Language` bleibt die Shop-Sprache), Start-Cookie `map-md` im Layout der Referenz (App-Version ohne letzte Stelle, ohne `device_type`, ohne Padding), zusätzlich `Accept-Charset`. Ob das die Ursache behebt, ist nicht live geprüft.
+- Amazon: Eine Fehlerseite oder ein HTTP-4xx/5xx auf der ersten Anmeldeseite (vor jedem POST mit Zugangsdaten) ergibt nie mehr `amazon_credentials_rejected`. 404 und Fehlerseiten ergeben `amazon_unknown_page` (mit Hinweis auf den Browser-Import), andere Fehlerstatus `amazon_unavailable`. Ein 404 mit brauchbarem Anmeldeformular wird wie in der Referenz akzeptiert.
+### Added
+- Amazon: Das Ereignis `amazon_login_signin_page` nennt jetzt `req_headers` (Namen der gesendeten Header), `start_cookies` (Namen), `language` und `assoc_handle`. Bei einem Fehler enthält die DEBUG-Zeile zusätzlich die maskierte Zusammenfassung der Fehlerseite (`summary`).
 ## [0.2.0-alpha.1] - Phase 0 (Diagnose-Release, kein Standard-Release)
 ### Added
 - Amazon: Experimenteller App-Login (Geräteregistrierung als "Paket-Zentrale", Token-Refresh, Cookie-Tausch) als Phase-0-Prototyp mit Probe-Modus.

@@ -327,7 +327,9 @@ EVENTS: dict[str, EventSpec] = {
     "amazon_login_start": _spec(10, False, {
         "profile": "token", "stores": "count", "has_totp": "bool",
         "flow": ("user", "reauth", "migration"), "probe": "bool"}),
-    "amazon_login_signin_page": _spec(20, True, {"page": "token", "forms": "names"}),
+    "amazon_login_signin_page": _spec(20, True, {
+        "page": "token", "forms": "names", "req_headers": "names", "start_cookies": "names",
+        "language": "token", "assoc_handle": "token"}),
     "amazon_login_email_submit": _spec(30, True, {"page": "token"}),
     "amazon_login_password_submit": _spec(31, True, {"page": "token"}),
     "amazon_login_device_select": _spec(40, True, {"kind": ("totp", "sms", "voice", "unknown")}),

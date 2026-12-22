@@ -121,6 +121,10 @@ def classify_response(
     if status >= 400:
         if context == "register":
             return Reason.REGISTRATION_FAILED
+        if context == "login" and status == 404:
+            # Page not found on the sign-in GET: not a transient outage and
+            # never a credential problem; the browser import is the way out.
+            return Reason.UNKNOWN_PAGE
         return Reason.UNAVAILABLE
 
     if page_class == "unknown":

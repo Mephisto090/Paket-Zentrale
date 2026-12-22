@@ -227,6 +227,7 @@ _MESSAGE_MARKERS = (
     "auth-error-message-box",
     "auth-warning-message-box",
     "auth-info-message-box",
+    "ap_error_page_message",
     "a-alert-heading",
     "a-alert-content",
 )
