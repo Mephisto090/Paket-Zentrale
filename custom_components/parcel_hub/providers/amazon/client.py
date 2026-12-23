@@ -168,6 +168,16 @@ class AmazonClient:
             trace_orders = getattr(self.auth, "trace_orders", None)
             if trace_orders is not None:
                 trace_orders(store, self._last_response, html, state, len(parcels))
+            # Order of operations matters: the probe snapshots/restores the cookie
+            # jar, so it must run AFTER ``session.merge`` above (cookies rotated by
+            # the order fetch are already adopted) and after ``trace_orders``.
+            # Debug only, app-login path only (the legacy auth has no such hook).
+            probe = getattr(self.auth, "async_probe_tracking", None)
+            if probe is not None and self.auth.debug and not state:
+                try:
+                    await probe(http, store, html, self.auth._headers(base))
+                except Exception:  # noqa: BLE001 - diagnostics must not break the fetch
+                    pass
             return list(parcels)
         except (ProviderAuthError, ProviderUnavailable) as err:
             if self.auth.debug:

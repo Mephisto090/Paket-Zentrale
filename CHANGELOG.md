@@ -1,4 +1,14 @@
 # Changelog
+## [0.3.3] - 2026-12-23
+
+### Fixed
+
+- DHL: Token rotation no longer reloads the config entry, so a refresh no longer triggers a second fetch.
+- DHL: On short transient provider errors (e.g. DNS timeout) the last known shipments stay available for up to 3 consecutive fetches; the error remains visible as provider error.
+
+### Added
+
+- Diagnostics (only with `debug_logging` and app login): For up to 2 active Amazon shipments per fetch the tracking page is probed and the new event `amazon_tracking_structure` (step 97) reports masked flags whether "stops away" information is present (`has_stops_text`, `stops_number_present`, `has_map_marker`, `script_json_keys`, `xhr_hints`). Only the own store host is requested over HTTPS; shipments, status and registry are unchanged. This prepares a later "stops remaining" value.
 ## [0.3.2] - 2026-12-23
 
 ### Fixed

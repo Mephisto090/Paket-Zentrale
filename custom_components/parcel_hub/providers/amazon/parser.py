@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from html import unescape
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ...const import (
     STATUS_DELIVERED,
@@ -820,6 +820,145 @@ def _delivery_window_in(plain: str) -> tuple[str | None, str]:
                 "date_range",
             )
     return None, "none"
+
+@dataclass(frozen=True)
+class TrackingCandidate:
+    """Tracking-Link einer Karte. Nur im Speicher, nie in ``Parcel`` abgelegt."""
+
+    href: str
+    source: str  # "card_href" | "link"
+
+
+_TRACKING_PATH_SEGMENTS = frozenset({"ship-track", "progress-tracker", "shiptrack", "track"})
+_TRACKING_LINK_TEXTS = frozenset(
+    {"lieferung verfolgen", "paket verfolgen", "track package"}
+)
+_TRACKING_BLOCKED_SEGMENTS = frozenset(
+    {"cancel", "buy-again", "returns", "signin", "signout", "logout", "add-to-cart", "delete"}
+)
+_TRACKING_ACTIVE = (STATUS_OUT_FOR_DELIVERY, STATUS_IN_TRANSIT)
+
+
+class _TrackingLinkCollector(HTMLParser):
+    """Sammelt alle ``<a href>`` mit Linktext; das erste Start-Tag gilt als Wurzel."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.links: list[tuple[str, str, bool]] = []  # (href, text, is_root)
+        self._seen_tag = False
+        self._href: str | None = None
+        self._root = False
+        self._text: list[str] = []
+
+    def _close(self) -> None:
+        if self._href is not None:
+            text = " ".join("".join(self._text).split())
+            self.links.append((self._href, text, self._root))
+        self._href = None
+        self._root = False
+        self._text = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        is_root = not self._seen_tag
+        self._seen_tag = True
+        if tag != "a":
+            return
+        self._close()
+        href = next((value for name, value in attrs if name.casefold() == "href"), None)
+        if href is not None and href.strip():
+            self._href = href
+            self._root = is_root
+
+    def handle_data(self, data: str) -> None:
+        if self._href is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a":
+            self._close()
+
+
+def _path_segments(href: str) -> set[str]:
+    try:
+        path = urlsplit(unescape(href).strip()).path
+    except ValueError:
+        return set()
+    return {part.casefold() for part in path.split("/") if part}
+
+
+def tracking_candidates(segment: str) -> list[TrackingCandidate]:
+    """Tracking-Kandidaten einer Karte in Dokumentreihenfolge; Fehler ergeben ``[]``."""
+    try:
+        collector = _TrackingLinkCollector()
+        collector.feed(segment)
+        collector.close()
+        collector._close()
+        found: list[TrackingCandidate] = []
+        seen: set[str] = set()
+        for href, text, is_root in collector.links:
+            if href in seen:
+                continue
+            if is_root:
+                source = "card_href"
+            elif (
+                _path_segments(href) & _TRACKING_PATH_SEGMENTS
+                or text.casefold().strip(_TRAILING_PUNCT) in _TRACKING_LINK_TEXTS
+            ):
+                source = "link"
+            else:
+                continue
+            seen.add(href)
+            found.append(TrackingCandidate(href, source))
+        return found
+    except Exception:  # noqa: BLE001 - fehlerhaftes Markup darf den Abruf nie abbrechen
+        return []
+
+
+def resolve_tracking_url(href: str, store: str) -> str | None:
+    """``https://<store>/pfad[?query]`` oder ``None``.
+
+    Nur relative Pfade mit führendem ``/`` oder ``https``-URLs mit exakt dem
+    Store-Host (ohne Userinfo, Port leer oder 443). Fragmente entfallen.
+    """
+    try:
+        if not isinstance(href, str) or not isinstance(store, str) or not store:
+            return None
+        if any(ord(char) <= 0x20 or ord(char) == 0x7F for char in href) or "\\" in href:
+            return None
+        if href.startswith("//"):
+            return None
+        parts = urlsplit(href)
+        if href.startswith("/"):
+            if parts.scheme or parts.netloc:
+                return None
+        else:
+            if parts.scheme.casefold() != "https" or "@" in parts.netloc:
+                return None
+            if parts.hostname != store.casefold() or parts.port not in (None, 443):
+                return None
+        path = parts.path or "/"
+        decoded = unquote(path)
+        if "\\" in decoded or any(ord(c) < 0x20 or ord(c) == 0x7F for c in decoded):
+            return None
+        if {s.casefold() for s in decoded.split("/") if s} & _TRACKING_BLOCKED_SEGMENTS:
+            return None
+        return f"https://{store}{path}" + (f"?{parts.query}" if parts.query else "")
+    except ValueError:
+        return None
+
+
+def active_cards_for_tracking(html: str, limit: int) -> list[tuple[str, str]]:
+    """``[(status, segment)]`` aktiver Karten, ``out_for_delivery`` zuerst, höchstens ``limit``."""
+    if limit <= 0:
+        return []
+    cards = [
+        (status, segment)
+        for _oid, segment in _split_order_cards(html)
+        if (status := _segment_status(segment)[0]) in _TRACKING_ACTIVE
+    ]
+    cards.sort(key=lambda card: card[0] != STATUS_OUT_FOR_DELIVERY)  # stabil
+    return cards[:limit]
+
 
 def parse_orders(html: str, store: str, account: str | None = None) -> list[Parcel]:
     """Parse only order/shipment metadata per order card; never retain raw HTML."""

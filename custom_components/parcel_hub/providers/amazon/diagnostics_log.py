@@ -43,6 +43,8 @@ from .parser import (
     _status_blocks,
     _tidy_title,
     _track,
+    _STRIP_BLOCKS,
+    detect_auth_state,
 )
 
 LOGGER = logging.getLogger("custom_components.parcel_hub.providers.amazon")
@@ -411,7 +413,7 @@ _MAX_BLOCKS = 5
 _PATH_ALLOWED = frozenset({
     "dp", "gp", "product", "aw", "d", "-", "slredirect", "your-orders", "order-details",
     "order-history", "css", "ship-track", "progress-tracker", "buy-again",
-    "product-reviews", "returns", "help",
+    "product-reviews", "returns", "help", "package", "track",
 })
 _MAX_CLASS_COUNTS = 10
 _LANG_SEGMENT_RE = re.compile(r"[a-z]{2}\Z")
@@ -547,6 +549,104 @@ def summarize_order_cards(html: str, secrets: Iterable[str] = ()) -> dict[str, o
 
 
 # ---------------------------------------------------------------------------
+# Tracking page structure (presence flags and allowlisted names only)
+# ---------------------------------------------------------------------------
+
+_SCRIPT_KEY_ALLOWLIST = (
+    "stops", "stopsAway", "stopCount", "remainingStops", "stopsRemaining",
+    "deliveryStops", "numberOfStops",
+)
+_XHR_ALLOWLIST = ("progress-tracker", "ship-track", "shiptrack", "tracking-events", "api")
+_MAX_TRACKING_CHARS = 1_000_000
+_STOPS_WORD = r"(?:Stopps?|stops?\s+away)"
+_STOPS_TEXT_RE = re.compile(r"\bStopps?\b|\bstops?\s+away\b", re.I)
+_STOPS_NUMBER_RES = (
+    re.compile(rf"\b\d{{1,3}}\s+{_STOPS_WORD}\b", re.I),
+    re.compile(rf"\b(?:Noch|Nur|only)\s+\d{{1,3}}\s+(?:Stopps?|stops?)\b", re.I),
+    re.compile(rf"\b{_STOPS_WORD}\s*[:\-]?\s*\d{{1,3}}\b", re.I),
+)
+_MAP_ATTR_RE = re.compile(r"""\b(?:class|id)\s*=\s*["'][^"']*map""", re.I)
+_MAP_TEXT_RE = re.compile(r"\b(?:Karte|map)\b", re.I)
+_INLINE_SCRIPT_RE = re.compile(
+    r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script\s*>", re.I | re.S
+)
+_AUTH_STATES = frozenset({"authenticated", "login_required", "captcha", "otp_required"})
+
+
+@dataclass(frozen=True, slots=True)
+class TrackingSummary:
+    auth_state: str
+    has_stops_text: bool
+    stops_number_present: bool
+    has_map_marker: bool
+    script_json_keys: tuple[str, ...]
+    xhr_hints: tuple[str, ...]
+    class_counts: tuple[str, ...]
+
+
+def tracking_url_pattern(url: str, secrets: Iterable[str] = ()) -> str:
+    """Path pattern of a tracking URL (never host, query or fragment)."""
+    try:
+        path = urlsplit(str(url).strip()).path
+    except ValueError:
+        return "-"
+    return _m(_path_pattern(path), tuple(secrets), _MAX_PATH) or "-"
+
+
+def _auth_state_of(html: str) -> str:
+    try:
+        state = detect_auth_state(html)
+    except Exception:  # noqa: BLE001 - diagnostics must never break the flow
+        return "-"
+    if state is None:
+        return "authenticated"
+    state = state.casefold()
+    if state == "otp_device_select":
+        state = "otp_required"
+    return state if state in _AUTH_STATES else "-"
+
+
+def summarize_tracking_page(html: str, secrets: Iterable[str] = ()) -> TrackingSummary:
+    """Presence flags of a tracking page. Never values, text or script content."""
+    secret_list = tuple(secrets)
+    html = (html if isinstance(html, str) else str(html))[:_MAX_TRACKING_CHARS]
+    visible = _clean(_STRIP_BLOCKS.sub(" ", html))
+    has_stops = bool(_STOPS_TEXT_RE.search(visible))
+    number = has_stops and any(rx.search(visible) for rx in _STOPS_NUMBER_RES)
+    has_map = bool(_MAP_ATTR_RE.search(html) or _MAP_TEXT_RE.search(visible))
+    scripts = "\n".join(_INLINE_SCRIPT_RE.findall(html))
+    keys = tuple(
+        name for name in _SCRIPT_KEY_ALLOWLIST
+        if re.search(rf"""["']?\b{re.escape(name)}\b["']?\s*:""", scripts)
+    )
+    lowered = scripts.casefold()
+    hints = tuple(
+        name for name in _XHR_ALLOWLIST
+        if ("/api/" if name == "api" else name) in lowered
+    )
+    parser = _CardStructure()
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:  # noqa: BLE001
+        pass
+    ranked = sorted(parser.class_counter.items(), key=lambda kv: (-kv[1], kv[0]))
+    class_counts = tuple(
+        f"{_m(name, secret_list, _MAX_TOKEN)}:{fmt_count(count)}"
+        for name, count in ranked[:_MAX_CLASS_COUNTS]
+    )
+    return TrackingSummary(
+        auth_state=_auth_state_of(html),
+        has_stops_text=has_stops,
+        stops_number_present=bool(number),
+        has_map_marker=has_map,
+        script_json_keys=keys,
+        xhr_hints=hints,
+        class_counts=class_counts,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Event catalog
 # ---------------------------------------------------------------------------
 
@@ -636,6 +736,21 @@ EVENTS: dict[str, EventSpec] = {
         "store": "token", "auth_state": "token", "parcels": "count"}),
     "amazon_order_structure": _spec(96, False, {"store": "token", "cards": "count"},
                                     warn=False, level=logging.WARNING),
+    "amazon_tracking_structure": _spec(97, False, {
+        "store": "token",
+        "card_status": ("out_for_delivery", "in_transit"),
+        "tracking_url_source": ("card_href", "link", "none"),
+        "url_pattern": "token",
+        "http_class": ("2xx", "3xx", "4xx", "5xx", "redirect_blocked", "timeout", "error", "-"),
+        "body_size": "token",
+        "auth_state": ("authenticated", "login_required", "captcha", "otp_required", "-"),
+        "has_stops_text": "bool",
+        "stops_number_present": "bool",
+        "has_map_marker": "bool",
+        "script_json_keys": "names",
+        "xhr_hints": "names",
+        "class_counts": "names",
+    }, warn=False, level=logging.WARNING),
     "amazon_deregister": _spec(98, True, {"purpose": ("remove", "cleanup", "replace")}, warn=False),
     "amazon_error_shown": _spec(99, False, {
         "from_step": "step", "http": "token", "class": "token"}),

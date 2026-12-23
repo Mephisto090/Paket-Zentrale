@@ -18,12 +18,16 @@ Rules (design "Lebenszyklus"):
 
 from __future__ import annotations
 
+import asyncio
 import time
-from copy import deepcopy
+from collections.abc import Mapping
+from copy import copy, deepcopy
 from dataclasses import replace
+from http.cookies import SimpleCookie
 from typing import Any
 
 from aiohttp import ClientSession
+from yarl import URL
 
 from .app_auth import AppAuthClient
 from .app_errors import (
@@ -42,15 +46,67 @@ from .app_models import (
     store_domain,
 )
 from .auth import AmazonAuth, AmazonSession
-from .diagnostics_log import HttpRecord, LoginTrace, summarize_order_cards
+from .diagnostics_log import (
+    HttpRecord,
+    LoginTrace,
+    fmt_size,
+    fmt_status_class,
+    summarize_order_cards,
+    summarize_tracking_page,
+    tracking_url_pattern,
+)
+from .parser import active_cards_for_tracking, resolve_tracking_url, tracking_candidates
 
 # Cookies that expire within this time are exchanged before the request.
 EXPIRY_MARGIN_SECONDS = 3600.0
+
+# Tracking probe (debug only, see spec amazon-tracking-stops-diagnostics).
+MAX_TRACKING_PROBES = 2
+TRACKING_TIMEOUT_SECONDS = 10
+MAX_TRACKING_REDIRECTS = 3
+MAX_TRACKING_CHARS = 1_000_000
 
 
 def _store_key(store: str) -> str:
     """Shop key without ``www.`` (``AmazonClient`` passes the web host)."""
     return store.strip().lower().removeprefix("www.")
+
+
+_JarKey = tuple[str, str, str]
+
+
+def _snapshot_jar(jar: Any) -> dict[_JarKey, Any] | None:
+    """Copy of all cookies of an aiohttp jar, keyed by (domain, path, name)."""
+    if jar is None:
+        return None
+    try:
+        return {(m["domain"], m["path"], m.key): copy(m) for m in jar}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _restore_jar(jar: Any, snapshot: dict[_JarKey, Any] | None, store: str) -> None:
+    """Undo cookie changes made while probing (new, changed or removed cookies)."""
+    if jar is None or snapshot is None:
+        return
+    try:
+        current = {(m["domain"], m["path"], m.key): m.value for m in jar}
+        stale = {
+            key
+            for key, value in current.items()
+            if key not in snapshot or snapshot[key].value != value
+        }
+        if stale:
+            jar.clear(lambda m: (m["domain"], m["path"], m.key) in stale)
+        url = URL(f"https://{store}/")
+        for key, morsel in snapshot.items():
+            if key in current and key not in stale:
+                continue
+            cookie: SimpleCookie = SimpleCookie()
+            cookie[key[2]] = morsel
+            jar.update_cookies(cookie, url)
+    except Exception:  # noqa: BLE001 - restoring is best effort
+        return
 
 
 class AppAuthAdapter:
@@ -73,6 +129,10 @@ class AppAuthAdapter:
         self._tracker = RejectionTracker()
         self._baseline: dict[str, Any] = deepcopy(state.to_dict())
         self._now = time.time
+        self._tracking_probed = 0
+        self._tracking_seen: set[str] = set()
+        self._tracking_stop = False
+        self._last_tracking_status: int | None = None
 
     # -- AmazonAuth surface ------------------------------------------------
 
@@ -100,6 +160,9 @@ class AppAuthAdapter:
         self._exchanged.clear()
         self._rejected_this_cycle = False
         self._rate_limited = False
+        self._tracking_probed = 0
+        self._tracking_seen = set()
+        self._tracking_stop = False
 
     async def async_refresh_access_token(self, http: ClientSession, store: str) -> None:
         """Renew the access token of the registration responsible for ``store``.
@@ -213,6 +276,134 @@ class AppAuthAdapter:
             )
         except Exception:  # noqa: BLE001 - diagnostics must not break the fetch
             return
+
+    # -- tracking probe (debug only) ------------------------------------------
+
+    async def async_probe_tracking(
+        self,
+        http: ClientSession,
+        store: str,
+        html: str,
+        headers: Mapping[str, str],
+    ) -> None:
+        """Debug only: fetch the tracking page of up to 2 active cards per cycle.
+
+        Writes one masked ``amazon_tracking_structure`` line per examined card.
+        Never touches ``auth_stage``, rate-limit flag, failure counters, session
+        or app state. Any ``Exception`` is swallowed; ``CancelledError`` is not.
+        """
+        if not self.debug or self._tracking_stop:
+            return
+        try:
+            remaining = MAX_TRACKING_PROBES - self._tracking_probed
+            for card_status, segment in active_cards_for_tracking(html, remaining):
+                if self._tracking_stop or self._tracking_probed >= MAX_TRACKING_PROBES:
+                    break
+                self._tracking_probed += 1
+                try:
+                    await self._probe_card(http, store, card_status, segment, headers)
+                except Exception:  # noqa: BLE001 - diagnostics must not break the fetch
+                    continue
+        except Exception:  # noqa: BLE001 - diagnostics must not break the fetch
+            return
+
+    async def _probe_card(
+        self,
+        http: ClientSession,
+        store: str,
+        card_status: str,
+        segment: str,
+        headers: Mapping[str, str],
+    ) -> None:
+        url: str | None = None
+        source = "none"
+        for candidate in tracking_candidates(segment):
+            resolved = resolve_tracking_url(candidate.href, store)
+            if resolved is not None:
+                url, source = resolved, candidate.source
+                break
+        fields: dict[str, object] = {
+            "store": _store_key(store),
+            "card_status": card_status,
+            "tracking_url_source": source,
+            "url_pattern": "-",
+            "http_class": "-",
+            "body_size": "-",
+        }
+        html = ""
+        if url is not None:
+            if url in self._tracking_seen:
+                return
+            self._tracking_seen.add(url)
+            fields["url_pattern"] = tracking_url_pattern(url, self.trace.secrets)
+            http_class, html = await self._fetch_tracking_page(http, url, store, headers)
+            fields["http_class"] = http_class
+            if http_class == "4xx" and self._last_tracking_status == 429:
+                self._tracking_stop = True
+            if html:
+                fields["body_size"] = fmt_size(len(html.encode("utf-8", "ignore")))
+        summary = summarize_tracking_page(html, self.trace.secrets)
+        if not html:
+            fields["auth_state"] = "-"
+        else:
+            fields["auth_state"] = summary.auth_state
+        fields.update(
+            has_stops_text=summary.has_stops_text,
+            stops_number_present=summary.stops_number_present,
+            has_map_marker=summary.has_map_marker,
+            script_json_keys=summary.script_json_keys,
+            xhr_hints=summary.xhr_hints,
+            class_counts=summary.class_counts,
+        )
+        self.trace.event("amazon_tracking_structure", "info", **fields)
+
+    async def _fetch_tracking_page(
+        self,
+        http: ClientSession,
+        url: str,
+        store: str,
+        headers: Mapping[str, str],
+    ) -> tuple[str, str]:
+        """GET a tracking page. Returns ``(http_class, text)``; never raises.
+
+        Redirects are followed manually (max 3), every target is validated by
+        ``resolve_tracking_url``. Total timeout 10 s, text capped at 1,000,000
+        characters, GET with the order-history headers only.
+
+        Cookie handling: aiohttp's ``ClientSession`` writes ``Set-Cookie`` of
+        every response (also 3xx with ``allow_redirects=False``) into
+        ``http.cookie_jar``. The jar is therefore snapshotted before and
+        restored afterwards, so the probe leaves no cookie behind that a later
+        ``AmazonSession.from_jar`` + ``merge`` could adopt into the app state.
+        The probe itself never calls ``session.merge``.
+        """
+        self._last_tracking_status = None
+        jar = getattr(http, "cookie_jar", None)
+        snapshot = _snapshot_jar(jar)
+        try:
+            for _hop in range(MAX_TRACKING_REDIRECTS + 1):
+                async with asyncio.timeout(TRACKING_TIMEOUT_SECONDS):
+                    async with http.get(url, headers=dict(headers), allow_redirects=False) as response:
+                        status = response.status
+                        self._last_tracking_status = status
+                        if 300 <= status < 400:
+                            location = response.headers.get("Location", "")
+                            target = resolve_tracking_url(location, store)
+                            if target is None:
+                                return "redirect_blocked", ""
+                            url = target
+                            continue
+                        if status >= 400:
+                            return fmt_status_class(status), ""
+                        text = await response.text()
+                        return fmt_status_class(status), text[:MAX_TRACKING_CHARS]
+            return "redirect_blocked", ""
+        except TimeoutError:
+            return "timeout", ""
+        except Exception:  # noqa: BLE001 - only the class is reported, never the message
+            return "error", ""
+        finally:
+            _restore_jar(jar, snapshot, store)
 
     # -- persistence -----------------------------------------------------------
 
