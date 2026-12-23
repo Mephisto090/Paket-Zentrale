@@ -12,7 +12,14 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_AMAZON_APP, CONF_AMAZON_OTP, CONF_AUTH_METHOD, DOMAIN, PLATFORMS
+from .const import (
+    CONF_AMAZON_APP,
+    CONF_AMAZON_OTP,
+    CONF_AUTH_METHOD,
+    CONF_TOKEN,
+    DOMAIN,
+    PLATFORMS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 from .providers.amazon.app_models import AUTH_METHOD_APP
@@ -68,10 +75,13 @@ def _reload_fingerprint(entry: ConfigEntry) -> str:
     Rotating tokens and cookies in ``amazon_app`` are ignored. Of that block only
     the registered devices (replaced registration) and the shops count.
     """
+    ignored = {CONF_AMAZON_APP, CONF_AMAZON_OTP}
+    if entry.data.get("provider") == "dhl":
+        # DHL rotiert Access- und Refresh-Token bei jedem Abruf; das darf keinen
+        # Reload (und damit einen doppelten Abruf) auslösen.
+        ignored.add(CONF_TOKEN)
     data = {
-        key: value
-        for key, value in entry.data.items()
-        if key not in (CONF_AMAZON_APP, CONF_AMAZON_OTP)
+        key: value for key, value in entry.data.items() if key not in ignored
     }
     app = entry.data.get(CONF_AMAZON_APP)
     if isinstance(app, Mapping):

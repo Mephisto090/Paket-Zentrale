@@ -40,6 +40,9 @@ LOGGER = logging.getLogger(__name__)
 # Marker for re-keyed legacy registry entries in the pre-merge status map.
 _LEGACY_STATUS = "__legacy__"
 
+# Aufeinanderfolgende transiente Anbieterfehler, die mit alten Daten überbrückt werden.
+MAX_TOLERATED_FAILURES = 3
+
 
 def normalize_auth_stage(value: object, fallback: str = "idle") -> str:
     """Return a provider's auth stage as plain ``str``.
@@ -114,6 +117,7 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
         # Statuswechsel des letzten Abrufs; speist die Ereignis-Entität.
         self.status_changes: list[dict] = []
         self._first_update_done = False
+        self._transient_failures = 0
         provider_config = dict(entry.data)
         one_time_amazon_otp = provider_config.get(CONF_AMAZON_OTP)
         if one_time_amazon_otp:
@@ -178,6 +182,13 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
             )
             if self.provider_name == "dhl" or getattr(self.provider, "uses_app_login", False):
                 # Transiente Fehler: kein Reauth, Sitzung, Daten und letzte Pakete bleiben.
+                # Wenige Fehlversuche in Folge (z. B. DNS-Timeout) lassen die Entitäten
+                # mit den letzten Daten verfügbar; der Fehler bleibt in provider_error.
+                if self.provider_name == "dhl":
+                    self._transient_failures += 1
+                    last_known = self.registry.visible()
+                    if last_known and self._transient_failures <= MAX_TOLERATED_FAILURES:
+                        return last_known
                 raise UpdateFailed(str(err)) from err
             return self.registry.visible()
         except (aiohttp.ClientError, TimeoutError) as err:
@@ -202,6 +213,8 @@ class ParcelHubCoordinator(DataUpdateCoordinator[list[dict]]):
         self._capture_provider_auth_stage()
         self._persist_provider_session()
         self.provider_error = None
+        if self.provider_name == "dhl":
+            self._transient_failures = 0
         self.authentication_required = False
         self.last_update_success_time = dt_util.utcnow().isoformat()
         self.provider_status_counts = dict(Counter(parcel.status for parcel in parcels))
