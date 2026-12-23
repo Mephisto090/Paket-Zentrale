@@ -91,7 +91,7 @@ Common optional fields of every event: `reason`, `error_key`, `exc` (exception t
 | `amazon_cookie_exchange` | 90 | Token exchanged for shop cookies (one line per shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
 | `amazon_entry_created` | 94 | Config entry created | `stores` |
 | `amazon_orders_fetch` | 95 | Order history fetched (one line per shop) | `store`, `auth_state`, `parcels` |
-| `amazon_order_structure` | 96 | Masked structure of the order cards incl. detection sources per card (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`, `status_time_source`, product link counts `product_links`, `product_links_text`, `product_links_attr_only`, ID-free path patterns `link_patterns`, shipment block markers `blocks`, and `digital_skipped` for skipped digital orders; debug mode only, WARNING level) | `store`, `cards`, `summary` |
+| `amazon_order_structure` | 96 | Masked structure of the order cards incl. detection sources per card (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`, `status_time_source`, product link counts `product_links`, `product_links_text`, `product_links_attr_only`, ID-free path patterns `link_patterns` (known Amazon path words stay readable, everything else is `*`), the most frequent class names with counts `class_counts` (at most 10), number of images with `alt` `img_alt_count`, shipment block markers `blocks`, and `digital_skipped` for skipped digital orders; debug mode only, WARNING level) | `store`, `cards`, `summary` |
 | `amazon_deregister` | 98 | Device deregistered | `purpose` |
 | `amazon_error_shown` | 99 | Error shown in the setup flow | `from_step`, `http`, `class` |
 
@@ -193,7 +193,7 @@ Gemeinsame optionale Felder aller Ereignisse: `reason`, `error_key`, `exc` (nur 
 | `amazon_cookie_exchange` | 90 | Token gegen Shop-Cookies getauscht (eine Zeile je Shop) | `store`, `variant`, `cookie_count`, `cookie_names` |
 | `amazon_entry_created` | 94 | Config-Eintrag angelegt | `stores` |
 | `amazon_orders_fetch` | 95 | Bestellverlauf abgerufen (eine Zeile je Shop) | `store`, `auth_state`, `parcels` |
-| `amazon_order_structure` | 96 | Maskierte Struktur der Bestellkarten inkl. Erkennungsquellen je Karte (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`, `status_time_source`, Produktlink-Zähler `product_links`, `product_links_text`, `product_links_attr_only`, ID-freie Pfadmuster `link_patterns`, Statusmarker je Sendungsblock `blocks` und `digital_skipped` für übersprungene digitale Bestellungen; nur Debug-Modus, WARNING-Ebene) | `store`, `cards`, `summary` |
+| `amazon_order_structure` | 96 | Maskierte Struktur der Bestellkarten inkl. Erkennungsquellen je Karte (`title_source`, `tracking_source`, `delivery_source`, `window_source`, `status_marker`, `status_time_source`, Produktlink-Zähler `product_links`, `product_links_text`, `product_links_attr_only`, ID-freie Pfadmuster `link_patterns` (bekannte Amazon-Pfadwörter bleiben lesbar, alles andere ist `*`), häufigste Klassennamen mit Anzahl `class_counts` (höchstens 10), Anzahl der Bilder mit `alt` `img_alt_count`, Statusmarker je Sendungsblock `blocks` und `digital_skipped` für übersprungene digitale Bestellungen; nur Debug-Modus, WARNING-Ebene) | `store`, `cards`, `summary` |
 | `amazon_deregister` | 98 | Gerät deregistriert | `purpose` |
 | `amazon_error_shown` | 99 | Fehler im Einrichtungsdialog angezeigt | `from_step`, `http`, `class` |
 

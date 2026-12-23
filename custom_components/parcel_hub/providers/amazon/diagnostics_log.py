@@ -20,7 +20,7 @@ import secrets as _secrets
 import string
 import time
 from datetime import datetime
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -347,10 +347,19 @@ class _CardStructure(HTMLParser):
         self.root: tuple[str, str, str] | None = None
         self.children = 0
         self.text_classes: list[str] = []
+        self.class_counter: Counter[str] = Counter()
+        self.img_alt_count = 0
         self._stack: list[str] = []
+
+    def _note(self, tag: str, values: dict[str, str | None]) -> None:
+        for token in (values.get("class") or "").split():
+            self.class_counter[token] += 1
+        if tag == "img" and (values.get("alt") or "").strip():
+            self.img_alt_count += 1
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
+        self._note(tag, values)
         ident = values.get("id") or ""
         classes = values.get("class") or ""
         if self.root is None:
@@ -362,6 +371,7 @@ class _CardStructure(HTMLParser):
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
+        self._note(tag, values)
         if self.root is None:
             self.root = (tag, values.get("id") or "", values.get("class") or "")
         elif values.get("id") or values.get("class"):
@@ -398,7 +408,12 @@ _MAX_PATTERNS = 5
 _MAX_BLOCKS = 5
 # Path segments that may appear unchanged in a link pattern. Everything else
 # (ASINs, IDs, unknown words) becomes ``*``.
-_PATH_ALLOWED = frozenset({"dp", "gp", "product", "aw", "d", "-", "slredirect"})
+_PATH_ALLOWED = frozenset({
+    "dp", "gp", "product", "aw", "d", "-", "slredirect", "your-orders", "order-details",
+    "order-history", "css", "ship-track", "progress-tracker", "buy-again",
+    "product-reviews", "returns", "help",
+})
+_MAX_CLASS_COUNTS = 10
 _LANG_SEGMENT_RE = re.compile(r"[a-z]{2}\Z")
 _STATUS_LABELS = frozenset({
     "delivered", "out_for_delivery", "returning", "problem", "in_transit",
@@ -473,8 +488,15 @@ def _card_summary(segment: str, secrets: Sequence[str]) -> dict[str, object]:
     window_source = _safe_source(lambda: _delivery_window(segment)[1])
     status_marker = _safe_source(lambda: _segment_status(segment)[0])
     status_time_source = _safe_source(lambda: _delivered_date(segment, datetime.now())[1])
+    ranked = sorted(parser.class_counter.items(), key=lambda kv: (-kv[1], kv[0]))
+    class_counts = [
+        f"{_m(name, secrets, _MAX_TOKEN)}:{fmt_count(count)}"
+        for name, count in ranked[:_MAX_CLASS_COUNTS]
+    ]
     return {
         **_link_summary(segment, secrets),
+        "class_counts": class_counts,
+        "img_alt_count": fmt_count(parser.img_alt_count),
         "blocks": _block_markers(segment),
         "status_time_source": _m(status_time_source, secrets, _MAX_TOKEN),
         "title_source": _m(title_source, secrets, _MAX_TOKEN),

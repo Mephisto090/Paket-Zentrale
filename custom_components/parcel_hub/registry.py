@@ -16,6 +16,7 @@ from .const import (
     STATUS_RETURNED,
 )
 from .models import Parcel, amazon_identity, is_plausible_tracking
+from .providers.amazon.parser import _is_ui_text
 
 
 class ParcelRegistry:
@@ -227,6 +228,16 @@ class ParcelRegistry:
                 for field_name in ("description", "status_time", "tracking_number"):
                     fresh = parcel_dict.get(field_name)
                     if not snapshot.get(field_name) and fresh:
+                        snapshot[field_name] = fresh
+                        filled = True
+                    elif (
+                        field_name == "description"
+                        and fresh
+                        and _is_ui_text(snapshot.get(field_name))
+                        and not _is_ui_text(fresh)
+                    ):
+                        # Stored UI text (e.g. a button label) is replaced
+                        # by a valid title.
                         snapshot[field_name] = fresh
                         filled = True
                 if filled:

@@ -381,24 +381,172 @@ _MORE_ONE = " + 1 weiterer Artikel"
 _MORE_MANY = " + {n} weitere Artikel"
 
 
+_UI_TITLE_PHRASES = tuple(
+    sorted(
+        (
+            "nochmals kaufen", "erneut kaufen", "lieferung verfolgen", "paket verfolgen",
+            "sendung verfolgen", "produktsupport erhalten", "bestellung ansehen",
+            "bestelldetails", "bestellung anzeigen", "rechnung", "rückgabe", "widerruf",
+            "artikel bewerten", "produktbewertung schreiben", "problem melden",
+            "buy it again", "buy again", "track package", "track shipment", "view order",
+            "view order details", "get product support", "return or replace",
+            "write a product review", "zugestellt", "delivered", "ankunft", "arriving",
+            "versandt", "shipped", "out for delivery",
+        ),
+        key=len,
+        reverse=True,
+    )
+)
+_TRAILING_PUNCT = " \t.,:;!?-–—"
+
+
+def _is_ui_text(text: str | None) -> bool:
+    """UI-Text (Schaltfläche, Link, Statuszeile) am Textanfang erkennen."""
+    norm = " ".join((text or "").split()).casefold().strip(_TRAILING_PUNCT)
+    if not norm:
+        return False
+    for phrase in _UI_TITLE_PHRASES:
+        if norm.startswith(phrase) and (
+            len(norm) == len(phrase) or not norm[len(phrase)].isalnum()
+        ):
+            return True
+    raw = " ".join(text.split())
+    if _UI_PHRASES.match(raw):
+        return True
+    if match := _DELIVERY_KEYWORD.match(raw):
+        if match.end() == len(raw) or not raw[match.end()].isalnum():
+            return True
+    return bool(_DAY_EXPR.match(raw))
+
+
+def _usable(value: str) -> str:
+    title = _tidy_title(value)
+    return "" if _is_ui_text(title) else title
+
+
+_ALT_NOISE = (
+    "logo", "icon", "placeholder", "platzhalter", "pixel", "spacer", "badge",
+    "prime", "amazon", "smile",
+)
+_VOID_TAGS = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+     "source", "track", "wbr"}
+)
+_PRICE_TEXT = re.compile(r"€|\bEUR\b", re.I)
+_ORDER_TEXT = re.compile(rf"{_ORDER_NUMBER}|{_DIGITAL_ORDER}")
+
+
+def _usable_alt(alt: str) -> str:
+    """Bild-``alt`` als Titelkandidat, sonst leer (Logo, Icon, Platzhalter, UI-Text)."""
+    value = _tidy_title(alt)
+    low = value.casefold()
+    if len(value) < 4 or not any(char.isalpha() for char in value):
+        return ""
+    if any(word in low for word in _ALT_NOISE) or _is_ui_text(value):
+        return ""
+    return value
+
+
+def _usable_class_text(text: str) -> str:
+    value = _tidy_title(text)
+    if not 3 <= len(value) <= 200 or _is_ui_text(value):
+        return ""
+    if _PRICE_TEXT.search(value) or _ORDER_TEXT.search(value):
+        return ""
+    if _DAY_EXPR.search(value) and _DELIVERY_KEYWORD.search(value):
+        return ""
+    return value
+
+
+class _FallbackCollector(HTMLParser):
+    """Sammelt Bild-``alt`` und Texte von Elementen mit Titel-Klassenhinweis."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.alts: list[str] = []
+        self.texts: list[tuple[int, str]] = []
+        self._stack: list[tuple[str, int]] = []
+
+    @staticmethod
+    def _priority(classes: str) -> int:
+        low = classes.casefold()
+        if "title" in low or "product" in low:
+            return 1
+        if "primary-text" in low:
+            return 2
+        return 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name.casefold(): value or "" for name, value in attrs}
+        if tag == "img":
+            self.alts.append(values.get("alt", ""))
+        if tag not in _VOID_TAGS:
+            self._stack.append((tag, self._priority(values.get("class", ""))))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "img":
+            self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        for index in range(len(self._stack) - 1, -1, -1):
+            if self._stack[index][0] == tag:
+                del self._stack[index:]
+                return
+
+    def handle_data(self, data: str) -> None:
+        if any(tag in ("script", "style") for tag, _ in self._stack):
+            return
+        text = " ".join(data.split())
+        if not text:
+            return
+        for _, priority in reversed(self._stack):
+            if priority:
+                self.texts.append((priority, text))
+                return
+
+
+def _fallback_title(segment: str) -> tuple[str | None, str]:
+    collector = _FallbackCollector()
+    try:
+        collector.feed(segment)
+        collector.close()
+    except Exception:  # noqa: BLE001 - fehlerhaftes Markup darf den Abruf nie abbrechen
+        pass
+    for alt in collector.alts:
+        if title := _usable_alt(alt):
+            return title, "img_alt"
+    for priority in (1, 2):
+        for prio, text in collector.texts:
+            if prio == priority and (title := _usable_class_text(text)):
+                return title, "class_text"
+    return None, "none"
+
+
 def _describe(segment: str) -> tuple[str | None, str]:
-    """Titel mit Quelle (``attr|link|link_attr|link_alt|none``)."""
+    """Titel mit Quelle (``attr|link|link_attr|link_alt|img_alt|class_text|none``). UI-Text wird übersprungen."""
     for match in _TITLE_ATTR.finditer(segment):
         if value := _clean(match.group(1)):
             return value, "attr"
     links = _product_links(segment)
     candidates = (
-        ("link", lambda link: link.text),
-        ("link_attr", lambda link: link.title_attr or link.aria_label),
-        ("link_alt", lambda link: link.img_alt),
+        ("link", lambda link: (link.text,)),
+        ("link_attr", lambda link: (link.title_attr, link.aria_label)),
+        ("link_alt", lambda link: (link.img_alt,)),
     )
+
+    def first_usable(link: _Link, values: tuple[str, ...]) -> str:
+        for value in values:
+            if title := _usable(value):
+                return title
+        return ""
+
     for source, getter in candidates:
         for link in links:
-            if title := _tidy_title(getter(link)):
+            if title := first_usable(link, getter(link)):
                 titles: dict[str, str] = {}
                 for other in links:
-                    name = _tidy_title(
-                        other.text or other.title_attr or other.aria_label or other.img_alt
+                    name = first_usable(
+                        other, (other.text, other.title_attr, other.aria_label, other.img_alt)
                     )
                     if name:
                         titles.setdefault(other.asin, name)
@@ -406,8 +554,7 @@ def _describe(segment: str) -> tuple[str | None, str]:
                 if extra >= 1:
                     title += _MORE_ONE if extra == 1 else _MORE_MANY.format(n=extra)
                 return title, source
-    return None, "none"
-
+    return _fallback_title(segment)
 
 _TRACKING_SOURCES = ("attr", "param", "label", "tba")
 

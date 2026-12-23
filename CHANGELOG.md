@@ -1,4 +1,32 @@
 # Changelog
+## [0.3.2] - 2026-12-23
+
+### Fixed
+
+- Amazon: Active orders without a product link (card layout of the app session) now get a description from the product image `alt` text or from a title element.
+- Amazon: UI texts such as "Nochmals kaufen", "Lieferung verfolgen", "Produktsupport erhalten" or status lines are never used as description, and UI links no longer count as "more items".
+- Amazon: Stored delivered entries whose description is a UI text get the correct title on the next fetch.
+
+### Added
+
+- Diagnostics (only with `debug_logging`): `amazon_order_structure` additionally reports `class_counts`, `img_alt_count` and `link_patterns` with known Amazon path words.
+
+## [0.3.1] - 2026-12-22
+
+### Changed
+
+- **Breaking:** The sensor "Next delivery" is now a date sensor (`device_class: date`) and shows the delivery day instead of a relative time such as "in 7 hours". The timestamp is available as attribute `estimated_delivery`. Automations that used the state as a timestamp must be adjusted.
+
+### Fixed
+
+- Amazon: Digital orders (`D01-…`) delimit the previous order card, so their text no longer changes the status of a physical order. Digital orders are still not tracked.
+- Amazon: "Ankunft morgen", "Versandt", "Unterwegs" map to `in_transit`; "Ankunft heute", "Wird heute zugestellt" map to `out_for_delivery`; "Nicht zugestellt" maps to `problem`. With several shipments per order the most active one determines the status.
+- Amazon: `status_time` is read from lines such as "Zugestellt: 21. Dezember"; delivered Amazon shipments are archived after `archive_days`.
+- Amazon: Existing delivered entries get empty fields filled on the next fetch; title detection covers more product link forms.
+
+### Added
+
+- Diagnostics (only with `debug_logging`): `amazon_order_structure` reports product link counts, path patterns, status blocks and skipped digital cards.
 ## [0.3.0] - 2026-12-22
 ### Changed
 - **Breaking:** The project was renamed from "Paket-Zentrale" to "Parcel Hub" (German: "Paketzentrale"). The integration domain changed from `paket_zentrale` to `parcel_hub`. Existing config entries, entity IDs, and the stored parcel registry of the old domain are not migrated; remove the old integration and set up Parcel Hub again.
